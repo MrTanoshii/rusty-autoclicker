@@ -1,0 +1,5 @@
+# LF on every system, so a Windows checkout and a macOS one never differ
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
