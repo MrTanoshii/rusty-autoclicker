@@ -2868,7 +2868,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rusty-autoclicker"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "device_query",
  "eframe",
