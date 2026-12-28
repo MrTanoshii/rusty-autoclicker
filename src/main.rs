@@ -15,7 +15,7 @@ mod utils;
 use crate::{
     app::RustyAutoClickerApp,
     defines::{APP_NAME, WINDOW_HEIGHT, WINDOW_WIDTH},
-    utils::load_icon,
+    utils::{load_icon, release_pressed},
 };
 
 // When compiling natively
@@ -25,6 +25,13 @@ fn main() {
         egui::ViewportBuilder,
         egui_wgpu::{SurfaceConfig, WgpuConfiguration},
     };
+
+    // A panic hook runs even with `panic = "abort"`, unlike `Drop`
+    let report_panic = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        release_pressed();
+        report_panic(info);
+    }));
 
     let native_options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,

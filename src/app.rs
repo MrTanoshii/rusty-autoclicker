@@ -12,8 +12,8 @@ use crate::{
     defines::*,
     types::{AppMode, ClickButton, ClickPosition, ClickType, InteractionMode},
     utils::{
-        interval_ms, move_mouse_to, press_button, release_button, sanitize_i64_string,
-        sanitize_string,
+        interval_ms, move_mouse_to, press_button, release_button, release_pressed,
+        sanitize_i64_string, sanitize_string,
     },
 };
 
@@ -353,11 +353,10 @@ impl RustyAutoClickerApp {
 impl Drop for RustyAutoClickerApp {
     /// Release any button still held when the app shuts down, so quitting
     /// mid-hold never leaves a button stuck pressed at the OS level. (Does not
-    /// run on a release-build panic, since `panic = "abort"`.)
+    /// run on a release-build panic, since `panic = "abort"`: the panic hook in
+    /// `main` covers that.)
     fn drop(&mut self) {
-        if let Some(button) = self.held_button.take() {
-            release_button(button);
-        }
+        release_pressed();
     }
 }
 

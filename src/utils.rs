@@ -1,5 +1,7 @@
 use std::{
-    env, thread,
+    env,
+    sync::{Mutex, PoisonError},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -13,6 +15,9 @@ use crate::{
     humanlike::{click_hold, glide_duration, glide_path},
     types::{AppMode, ClickButton, ClickInfo, ClickPosition},
 };
+
+/// The button/key that is down right now, for [`release_pressed`]
+static PRESSED: Mutex<Option<ClickButton>> = Mutex::new(None);
 
 /// Load icon from memory and return it
 pub fn load_icon() -> eframe::egui::IconData {
@@ -180,6 +185,8 @@ pub fn move_mouse_to(
 
 /// Press the button/key down without releasing it (used by click-and-hold).
 pub fn press_button(button: ClickButton) {
+    // Before sending: releasing a button that isn't down yet is harmless
+    set_pressed(Some(button));
     match button {
         ClickButton::Mouse(button) => send(&EventType::ButtonPress(button)),
         ClickButton::Key(key) => send(&EventType::KeyPress(key)),
@@ -192,6 +199,22 @@ pub fn release_button(button: ClickButton) {
         ClickButton::Mouse(button) => send(&EventType::ButtonRelease(button)),
         ClickButton::Key(key) => send(&EventType::KeyRelease(key)),
     }
+    set_pressed(None);
+}
+
+/// Release the button/key that is still down, if any. The panic hook calls
+/// this, so a crash never leaves a button stuck pressed at the OS level.
+pub fn release_pressed() {
+    // Not in the `if let` itself: `release_button` locks it again
+    let pressed = *PRESSED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(button) = pressed {
+        release_button(button);
+    }
+}
+
+/// Remember which button/key is down.
+fn set_pressed(button: Option<ClickButton>) {
+    *PRESSED.lock().unwrap_or_else(PoisonError::into_inner) = button;
 }
 
 /// Press and release the button/key, optionally keeping it down for `hold`.
