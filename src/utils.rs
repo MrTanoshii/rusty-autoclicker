@@ -8,7 +8,6 @@ use std::{
 use eframe::emath::Numeric;
 use rand::{RngExt, prelude::ThreadRng};
 use rdev::{EventType, SimulateError, simulate};
-use sanitizer::prelude::StringSanitizer;
 
 use crate::{
     defines::{APP_ICON, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
@@ -45,11 +44,8 @@ pub fn load_icon() -> eframe::egui::IconData {
 /// * `string` - String to sanitize
 /// * `max_length` - Maximum length of string
 pub fn sanitize_string(string: &mut String, max_length: usize) {
-    // Accept numeric only
-    let s_slice = string.as_str();
-    let mut sanitizer = StringSanitizer::from(s_slice);
-    sanitizer.numeric();
-    *string = sanitizer.get();
+    // Only 0-9: other numerals, like fractions, would not parse later
+    string.retain(|c| c.is_ascii_digit());
 
     // Remove leading 0
     while string.len() > 1 && string.starts_with('0') {
@@ -313,6 +309,13 @@ mod tests {
         let mut s = String::from("1a2b3");
         sanitize_string(&mut s, 10);
         assert_eq!(s, "123");
+    }
+
+    #[test]
+    fn sanitize_string_drops_numerals_that_do_not_parse() {
+        let mut s = String::from("1\u{BD}\u{B2}\u{663}2");
+        sanitize_string(&mut s, 10);
+        assert_eq!(s, "12");
     }
 
     #[test]

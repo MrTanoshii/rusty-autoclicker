@@ -24,7 +24,6 @@ image = { version = "0.25.10", default-features = false, features = ["ico"] }
 native-dialog = "0.9.7"
 rand = "0.10.5"
 rdev = "0.5.3"
-sanitizer = { version = "1.0.0", default-features = false }
 
 [build-dependencies]
 winresource = "0.1.34"
