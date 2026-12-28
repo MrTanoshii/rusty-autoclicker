@@ -20,9 +20,9 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-- CI uses the `rust-version` in `Cargo.toml`. A newer local Rust has different lints, so compare versions when CI and a local run disagree.
+- `rust-toolchain.toml` sets the Rust version, and CI uses the same one. rustup downloads it the first time `cargo` runs.
 - The checks compile only this computer's OS. If you change code behind a `target_os` condition, say which systems you couldn't check.
-- CI builds all three systems and runs clippy, but not `cargo test`. The local run is the only one.
+- CI runs the same three checks, on Linux only, and builds all three systems.
 - `cargo fmt` rewrites every file. If another session has uncommitted source changes, use `--check` and fix only your own files.
 
 ## Git
@@ -44,7 +44,7 @@ cargo test
 - `target/` is shared output. Don't build, or delete it, while another session is building in the same checkout.
 - A failure in a file you didn't change may be another session's unfinished work. Report it; don't fix it.
 - Stop only processes you started, by PID, never by name or port.
-- Create a worktree with `git worktree add .claude/worktrees/<name> -b <branch> main`. One made by Claude Code itself starts from `origin/main`, so it can miss commits that aren't pushed yet. A worktree needs no setup: the first checks take about 30 s and its `target/` about 1.5 GB. Remove it without `--force`.
+- Create a worktree with `git worktree add .claude/worktrees/<name> -b <branch> main`. One made by Claude Code itself starts from the commit checked out here, pushed or not (`worktree.baseRef` in `.claude/settings.json`). The desktop app ignores that setting for a session's own worktree, so check `git log` there first. A worktree needs no setup: the first checks take about 30 s and its `target/` about 1.5 GB. Remove it without `--force`.
 
 ## Coordinating sessions
 
@@ -74,6 +74,7 @@ cargo test
 | `src/utils.rs` | input sanitizing, and the only code that sends real input |
 | `src/humanlike.rs` | the pure movement and hold-time models; its header explains the maths |
 | `src/defines.rs` | defaults, hotkeys, window size and tuning constants |
+| `tests/` | `docs.rs` checks the links, pointers, paths and plan statuses in the docs |
 
 These rules load when you open a file they cover. Read them yourself before creating such a file:
 

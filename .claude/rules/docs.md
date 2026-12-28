@@ -3,10 +3,12 @@ paths:
   - "**/*.md"
   - ".claude/**"
   - "Cargo.toml"
+  - "rust-toolchain.toml"
   - ".cargo/**"
   - ".github/**"
   - "build.rs"
   - "src/**"
+  - "tests/**"
   - "assets/**"
   - "screenshots/**"
 ---
@@ -29,7 +31,7 @@ paths:
 
 ## Plans
 
-Work that isn't built, and is too big for one session, lives in `docs/plans/<topic>.md` and is never described as built. Create the folder with the first plan. The line under the title is one of:
+Work that isn't built, and is too big for one session, lives in `docs/plans/<topic>.md` and is never described as built. Create the folder with the first plan. The line under the title is one of these, which `cargo test` reads from here:
 
 - `**Status: proposed (YYYY-MM-DD).**`
 - `**Status: approved.**`
@@ -41,7 +43,7 @@ When it's built, move what was built and why into the module's header, repoint t
 
 | You changed | Re-check |
 |---|---|
-| `rust-version` in `Cargo.toml` | `toolchain:` in `.github/workflows/rust_check.yml`, `build.yml` and `build_artifacts.yml` · the version badge in `README.md` |
+| `rust-version` in `Cargo.toml` | `channel` in `rust-toolchain.toml` · `toolchain:` in `.github/workflows/rust_check.yml`, `build.yml` and `build_artifacts.yml` · the version badge in `README.md` |
 | a dependency that needs a system library | the `apt-get` lists in the same three workflows · `README.md` → "OS specific requirements" |
 | an artifact's name or packing in `build_artifacts.yml` | the `macos-universal` job · the `files:` pattern in `release.yml` · the download commands in `README.md` → "Installation" |
 | a CI check in `rust_check.yml` | `CLAUDE.md` → "Checks" · `CONTRIBUTING.md` → "Code Contribution Guidelines" |
@@ -55,4 +57,4 @@ When it's built, move what was built and why into the module's header, repoint t
 | a command rule in `CLAUDE.md`, or `.claude/settings.json` | the other one · `.claude/rules/guidance.md` → "Permission rules" |
 | a heading in any doc | every pointer to it: search for `→ "Old heading"` and for its `#anchor` |
 
-No check covers this table or the links yet, so go through the matching rows by hand.
+`cargo test` checks links, pointers, plan statuses, and the paths in `CLAUDE.md` and this folder (`tests/docs.rs`). No check covers this table, so go through the matching rows by hand.
