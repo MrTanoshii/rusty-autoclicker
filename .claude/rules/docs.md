@@ -48,6 +48,7 @@ When it's built, move what was built and why into the module's header, repoint t
 | an artifact's name or packing in `build_artifacts.yml` | the `macos-universal` job · the `files:` pattern in `release.yml` · the download commands in `README.md` → "Installation" |
 | a CI check in `rust_check.yml` | `CLAUDE.md` → "Checks" · `CONTRIBUTING.md` → "Code Contribution Guidelines" |
 | anything visible in the window | `.claude/rules/visual-changes.md` → "Capture steps" · whether the `README.md` screenshots still match (tell the user; don't replace them unasked) |
+| an icon in a label, or anything in `assets/icon-fonts/` | `ICON_FONTS` in `src/defines.rs` · the table in `assets/icon-fonts/README.md` · the credits in `README.md` → "Acknowledgements" |
 | a feature, finished or removed | the checklist in `README.md` → "Features & Roadmap" |
 | a hotkey in `src/defines.rs`, or what START, HOLD or a hotkey does | `CLAUDE.md` → "It controls the real mouse and keyboard" · `.claude/rules/visual-changes.md` → "Capture steps" |
 | a function that sends input | the list in `CLAUDE.md` → "It controls the real mouse and keyboard" |

@@ -21,10 +21,17 @@ use crate::{
 // When compiling natively
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    use eframe::egui::ViewportBuilder;
+    use eframe::{
+        egui::ViewportBuilder,
+        egui_wgpu::{SurfaceConfig, WgpuConfiguration},
+    };
 
     let native_options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
+        // Clicks are sent from the frame loop, so its rate matters more than the
+        // display latency that eframe optimizes for by default
+        wgpu_options: WgpuConfiguration::default()
+            .with_surface_config(SurfaceConfig::HIGH_THROUGHPUT),
         viewport: ViewportBuilder::default()
             .with_always_on_top()
             .with_decorations(true)

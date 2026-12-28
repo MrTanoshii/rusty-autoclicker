@@ -7,7 +7,7 @@ use crate::{
 
 impl RustyAutoClickerApp {
     pub fn show_topbar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::top("top_panel").show_inside(ui, |ui| {
+        egui::Panel::top("top_panel").show(ui, |ui| {
             // The top panel is often a good place for a menu bar:
             egui::MenuBar::new().ui(ui, |ui| {
                 if self.is_autoclicking() {
@@ -49,7 +49,7 @@ impl RustyAutoClickerApp {
     }
 
     pub fn show_bottombar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::bottom("bottom_panel").show_inside(ui, |ui| {
+        egui::Panel::bottom("bottom_panel").show(ui, |ui| {
             ui.with_layout(egui::Layout::bottom_up(egui::Align::RIGHT), |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;

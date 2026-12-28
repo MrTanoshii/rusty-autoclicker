@@ -267,11 +267,11 @@ impl eframe::App for RustyAutoClickerApp {
     /// Called each time the UI needs repainting, but only while the window is visible.
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // Cheap `Arc`-handle clone of the context so helpers/windows can use it without
-        // conflicting with the `&mut ui` borrows taken by `show_inside`.
+        // conflicting with the `&mut ui` borrows taken by `show`.
         let ctx = ui.ctx().clone();
 
         if matches!(self.mode, InteractionMode::SettingCoord) {
-            egui::Panel::top("top_panel").show_inside(ui, |ui| {
+            egui::Panel::top("top_panel").show(ui, |ui| {
                 egui::MenuBar::new().ui(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
@@ -306,7 +306,7 @@ impl eframe::App for RustyAutoClickerApp {
 
             let click_amount = self.parsed_click_amount();
 
-            egui::CentralPanel::default().show_inside(ui, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
                 // The central panel the region left after adding TopPanel's and SidePanel's
                 self.show_click_interval(ui);
                 ui.separator();

@@ -1,7 +1,10 @@
 use std::time::{Duration, Instant};
 
 use device_query::{Keycode, MouseState};
-use eframe::{egui, epaint::FontId};
+use eframe::{
+    egui::{self, FontData, FontFamily, FontInsert, FontPriority, FontTweak, InsertFontFamily},
+    epaint::FontId,
+};
 use rand::{prelude::ThreadRng, rng};
 use rdev::Button;
 
@@ -132,6 +135,15 @@ impl Default for RustyAutoClickerApp {
 impl RustyAutoClickerApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = &cc.egui_ctx;
+        add_icon_fonts(ctx);
+
+        // The window is sized for this spacing: egui's own default (roomier since
+        // 0.37) pushes the START and HOLD buttons out of it
+        ctx.all_styles_mut(|style| {
+            style.spacing.item_spacing = egui::vec2(8.0, 3.0);
+            style.spacing.button_padding = egui::vec2(4.0, 1.0);
+            style.spacing.interact_size = egui::vec2(40.0, 18.0);
+        });
 
         let mut style = (*ctx.global_style()).clone();
         let font = FontId {
@@ -345,6 +357,67 @@ impl Drop for RustyAutoClickerApp {
     fn drop(&mut self) {
         if let Some(button) = self.held_button.take() {
             release_button(button);
+        }
+    }
+}
+
+/// Add the fonts that hold the icons, for the characters the text fonts lack.
+fn add_icon_fonts(ctx: &egui::Context) {
+    for (name, data, scale) in ICON_FONTS {
+        let tweak = FontTweak {
+            scale,
+            ..Default::default()
+        };
+        let families =
+            [FontFamily::Monospace, FontFamily::Proportional].map(|family| InsertFontFamily {
+                family,
+                priority: FontPriority::Lowest,
+            });
+        ctx.add_font(FontInsert::new(
+            name,
+            FontData::from_static(data).tweak(tweak),
+            families.into(),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use super::*;
+
+    /// The non-ASCII characters in the code below `dir`, comment lines left out.
+    fn icons_in_code(dir: &Path) -> Vec<char> {
+        let mut icons = Vec::new();
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                icons.extend(icons_in_code(&path));
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                let code = fs::read_to_string(&path).unwrap();
+                let lines = code.lines().filter(|l| !l.trim_start().starts_with("//"));
+                icons.extend(lines.flat_map(str::chars).filter(|c| !c.is_ascii()));
+            }
+        }
+        icons
+    }
+
+    #[test]
+    fn every_icon_is_in_a_font() {
+        let mut icons = icons_in_code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+        icons.push('\u{26A0}'); // the warning sign in egui's debug build label
+
+        let ctx = egui::Context::default();
+        add_icon_fonts(&ctx);
+
+        for family in [FontFamily::Monospace, FontFamily::Proportional] {
+            let font = FontId::new(FONT_SIZE, family);
+            let missing: String = ctx.fonts_mut(|fonts| {
+                let is_missing = |icon: &char| !fonts.has_glyph(&font, *icon);
+                icons.iter().copied().filter(is_missing).collect()
+            });
+            assert!(missing.is_empty(), "not in {:?}: {missing}", font.family);
         }
     }
 }

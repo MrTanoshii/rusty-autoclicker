@@ -3,7 +3,7 @@ name = "rusty-autoclicker"
 version = "2.5.1"
 repository = "https://github.com/MrTanoshii/rusty-autoclicker"
 readme = "README.md"
-rust-version = "1.96"
+rust-version = "1.101"
 license-file = "LICENSE"
 edition = "2024"
 
@@ -11,21 +11,23 @@ edition = "2024"
 
 [dependencies]
 device_query = "4.0.1"
-eframe = { version = "0.34.3", default-features = false, features = [
+eframe = { version = "0.38.1", default-features = false, features = [
     "accesskit",
+    "clipboard",
     "default_fonts",
+    "links",
     "wgpu",
     "wayland",
     "x11",
 ] }
-image = { version = "0.25", default-features = false, features = ["ico"] }
-native-dialog = "0.9"
-rand = "0.10.1"
-rdev = "0.5"
+image = { version = "0.25.10", default-features = false, features = ["ico"] }
+native-dialog = "0.9.7"
+rand = "0.10.5"
+rdev = "0.5.3"
 sanitizer = { version = "1.0.0", default-features = false }
 
 [build-dependencies]
-winresource = "0.1"
+winresource = "0.1.34"
 
 [profile.release]
 opt-level = 3 # all optimizations

@@ -8,6 +8,20 @@ pub const APP_ICON: &[u8] = include_bytes!("../assets/icon-64x64.ico");
 pub const FONT_SIZE: f32 = 12.0;
 pub const FONT_FAMILY: FontFamily = FontFamily::Monospace;
 
+// Icons in the labels: name, file, and scale to fit the text (see assets/icon-fonts/README.md)
+pub const ICON_FONTS: [(&str, &[u8], f32); 2] = [
+    (
+        "icons-devices",
+        include_bytes!("../assets/icon-fonts/icons-devices.ttf"),
+        0.90,
+    ),
+    (
+        "icons-symbols",
+        include_bytes!("../assets/icon-fonts/icons-symbols.ttf"),
+        0.81,
+    ),
+];
+
 // dimensions of main window
 pub const WINDOW_WIDTH: f32 = 550.0;
 pub const WINDOW_HEIGHT: f32 = 341.0;
