@@ -1,0 +1,5 @@
+# rustup reads this and installs what is missing. Keep the version equal to
+# rust-version in Cargo.toml and toolchain: in .github/workflows/.
+[toolchain]
+channel = "1.101"
+components = ["clippy", "rustfmt"]

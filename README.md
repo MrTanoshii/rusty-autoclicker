@@ -4,7 +4,7 @@
 
 [![Latest Version](https://img.shields.io/github/v/tag/MrTanoshii/rusty-autoclicker.svg?label=Version&sort=semver&color=orange)](https://github.com/MrTanoshii/rusty-autoclicker/releases)
 [![CC0-1.0 License](https://img.shields.io/badge/License-CC0--1.0-blue)](https://github.com/MrTanoshii/rusty-autoclicker/blob/main/LICENSE)
-[![MSRV](https://img.shields.io/badge/rustc-1.96+-blue)](https://github.com/MrTanoshii/rusty-autoclicker/blob/main/Cargo.toml)
+[![MSRV](https://img.shields.io/badge/rustc-1.101+-blue)](https://github.com/MrTanoshii/rusty-autoclicker/blob/main/Cargo.toml)
 [![Rust Check](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/rust_check.yml/badge.svg?branch=main)](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/rust_check.yml)
 [![Linux Build](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/linux_build.yml/badge.svg?branch=main)](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/linux_build.yml)
 [![macOS Build](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/macos_build.yml/badge.svg?branch=main)](https://github.com/MrTanoshii/rusty-autoclicker/actions/workflows/macos_build.yml)
@@ -124,42 +124,39 @@ On Linux, install the [system dependencies](#linux) first.
 
 ## Building from Source [:top:](#table-of-content)
 
+Install [rustup](https://rustup.rs/). The first `cargo` command you run in the project downloads the Rust version set in [rust-toolchain.toml](rust-toolchain.toml).
+
 ### OS specific requirements
 
 #### Fedora Rawhide (not tested)
 
 ```shell
-dnf install clang clang-devel clang-tools-extra speech-dispatcher-devel libxkbcommon-devel pkg-config openssl-devel libxcb-devel
+dnf install clang clang-devel clang-tools-extra libxkbcommon-devel pkg-config libxcb-devel
 ```
 
 #### Linux
 
 ```shell
-sudo apt-get install libx11-dev libxtst-dev libevdev-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libspeechd-dev libxkbcommon-dev libssl-dev
-
-# Install `libfontconfig-dev` if you get the following error
-# error: failed to run custom build command for `servo-fontconfig-sys v5.1.0`
-sudo apt-get install libfontconfig-dev
+sudo apt-get install libx11-dev libxtst-dev libxkbcommon-dev
 ```
 
 ### Running
 
 ```shell
-rustup update
 cargo run --release
 ```
 
 #### Linux crash fix
 
+If the app crashes on Wayland, start it with an empty `WAYLAND_DISPLAY`. It then uses X11, which a Wayland desktop provides through XWayland:
+
 ```shell
-export WINIT_UNIX_BACKEND=x11
-./launch_your_app
+WAYLAND_DISPLAY= cargo run --release
 ```
 
 ### Build
 
 ```shell
-rustup update
 cargo build --release
 ```
 

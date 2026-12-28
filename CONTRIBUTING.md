@@ -50,7 +50,7 @@ To make the contribution process as seamless as possible, we ask for the followi
 
 - Fork the project and make your changes. We encourage pull requests to allow for review and discussion of code changes.
 - When you’re ready to create a pull request, be sure to:
-  - Run `cargo fmt`.
+  - Run `cargo fmt --all`, then check that `cargo clippy --all-targets -- -D warnings` and `cargo test` pass. CI runs all three.
   - Add documentation if you are adding new features or changing functionality.
   - Follow the **Git Commit Message Guidelines** below.
 
