@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use device_query::{Keycode, MouseState};
 use eframe::{
@@ -30,7 +30,9 @@ pub struct RustyAutoClickerApp {
     pub speed_max_str: String,
 
     // Time
-    pub last_now: Instant,
+    /// When the last click was sent, or the run started; `None` when the next
+    /// click is due right away
+    pub last_click: Option<Instant>,
     pub frame_start: Instant,
 
     // Counter
@@ -87,7 +89,7 @@ impl Default for RustyAutoClickerApp {
             speed_max_str: MOUSE_GLIDE_SPEED_MAX_PX_S.to_string(),
 
             // Time
-            last_now: Instant::now(),
+            last_click: None,
             frame_start: Instant::now(),
 
             // Counter
@@ -314,15 +316,14 @@ impl RustyAutoClickerApp {
     ///
     /// # Arguments
     ///
-    /// * `negative_click_start_offset` - The offset to start the click counter at
-    pub fn start_autoclick(&mut self, negative_click_start_offset: u64) {
+    /// * `click_immediately` - Whether the first click is due right away, rather
+    ///   than after one interval
+    pub fn start_autoclick(&mut self, click_immediately: bool) {
         self.click_counter = 0u64;
         self.mode = InteractionMode::Autoclicking;
         self.rng_thread = rng();
 
-        self.last_now = Instant::now()
-            .checked_sub(Duration::from_millis(negative_click_start_offset))
-            .unwrap();
+        self.last_click = (!click_immediately).then(Instant::now);
     }
 
     /// Press the currently selected button down and hold it.

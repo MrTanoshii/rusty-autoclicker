@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use device_query::{DeviceQuery, DeviceState, Keycode, MouseState};
 use eframe::egui;
@@ -6,7 +6,7 @@ use eframe::egui;
 use crate::{
     RustyAutoClickerApp,
     types::{ClickInfo, InteractionMode},
-    utils::autoclick,
+    utils::{autoclick, click_due},
 };
 
 mod sections;
@@ -41,7 +41,7 @@ impl RustyAutoClickerApp {
     }
 
     /// Toggle autoclicking when the configured hotkey is pressed and released.
-    fn handle_autoclick_toggle(&mut self, keys: &[Keycode], interval: u64) {
+    fn handle_autoclick_toggle(&mut self, keys: &[Keycode]) {
         if self.key_autoclick.is_some() && keys.contains(&self.key_autoclick.unwrap()) {
             self.key_pressed_autoclick = true;
         } else if self.key_pressed_autoclick {
@@ -50,7 +50,7 @@ impl RustyAutoClickerApp {
                 self.mode = InteractionMode::Idle;
             } else if self.is_idle() && !self.hotkey_window_open {
                 // Start autoclick, first click is instantaneous
-                self.start_autoclick(interval);
+                self.start_autoclick(true);
             }
         }
     }
@@ -82,19 +82,19 @@ impl RustyAutoClickerApp {
         speed_range: (f64, f64),
         mouse_coord: (i32, i32),
     ) -> bool {
-        let since_last = now
-            .checked_duration_since(self.last_now)
-            .unwrap_or(Duration::ZERO);
-        if !self.is_autoclicking() || (since_last.as_millis() as u64) < interval {
+        if !self.is_autoclicking() || !click_due(self.last_click, now, interval) {
             return false;
         }
 
         #[cfg(debug_assertions)]
         println!(
-            "{:?} {:?} Click: {since_last:?}",
-            self.click_type, self.click_btn
+            "{:?} {:?} Click: {:?}",
+            self.click_type,
+            self.click_btn,
+            self.last_click
+                .map(|last_click| now.saturating_duration_since(last_click))
         );
-        self.last_now = Instant::now();
+        self.last_click = Some(Instant::now());
 
         autoclick(
             self.app_mode,
@@ -202,7 +202,7 @@ impl eframe::App for RustyAutoClickerApp {
 
         // Sample the clock once, before the toggle, and reuse it for the click timing
         let update_now = Instant::now();
-        self.handle_autoclick_toggle(&keys, interval);
+        self.handle_autoclick_toggle(&keys);
         self.handle_hold_toggle(&keys);
 
         // At most one of these runs per pass (mutually exclusive)

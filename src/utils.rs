@@ -87,6 +87,14 @@ pub const fn interval_ms(hr: u64, min: u64, sec: u64, ms: u64) -> u64 {
     (hr * 3_600_000) + (min * 60_000) + (sec * 1_000) + ms
 }
 
+/// Whether the next click is due at `now`: right away without a `last_click`,
+/// otherwise once `interval` milliseconds have passed since it.
+pub fn click_due(last_click: Option<Instant>, now: Instant, interval: u64) -> bool {
+    last_click.is_none_or(|last_click| {
+        now.saturating_duration_since(last_click) >= Duration::from_millis(interval)
+    })
+}
+
 /// Send the simulated event (`rdev` crate)
 ///
 /// # Arguments
@@ -372,5 +380,26 @@ mod tests {
         assert_eq!(interval_ms(0, 0, 0, 100), 100);
         assert_eq!(interval_ms(1, 0, 0, 0), 3_600_000);
         assert_eq!(interval_ms(0, 1, 1, 1), 61_001);
+    }
+
+    #[test]
+    fn first_click_is_due_at_once_even_with_the_longest_interval() {
+        let longest = interval_ms(99_999, 99_999, 99_999, 99_999);
+        assert!(click_due(None, Instant::now(), longest));
+    }
+
+    #[test]
+    fn later_clicks_are_due_after_the_interval() {
+        let last_click = Instant::now();
+        let after = |ms| last_click + Duration::from_millis(ms);
+        assert!(!click_due(Some(last_click), after(99), 100));
+        assert!(click_due(Some(last_click), after(100), 100));
+    }
+
+    #[test]
+    fn click_is_not_due_when_the_last_one_is_later_than_now() {
+        let now = Instant::now();
+        let last_click = now + Duration::from_millis(5);
+        assert!(!click_due(Some(last_click), now, 100));
     }
 }

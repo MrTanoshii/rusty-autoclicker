@@ -84,7 +84,7 @@ impl RustyAutoClickerApp {
                             self.mode = InteractionMode::Idle;
                         } else {
                             // Start autoclick, first click is delayed
-                            self.start_autoclick(0u64);
+                            self.start_autoclick(false);
                         }
                     }
 
