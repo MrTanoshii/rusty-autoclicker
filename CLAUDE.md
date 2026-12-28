@@ -75,6 +75,7 @@ cargo test
 | `src/humanlike.rs` | the pure movement and hold-time models; its header explains the maths |
 | `assets/icon-fonts/` | the fonts that draw the icons in labels, and the script that builds them; its README covers both |
 | `src/defines.rs` | defaults, hotkeys, window size and tuning constants |
+| `packaging/` | the scripts that make the macOS app bundle and the licence list for a release |
 | `tests/` | `docs.rs` checks the links, pointers, paths and plan statuses in the docs |
 
 These rules load when you open a file they cover. Read them yourself before creating such a file:

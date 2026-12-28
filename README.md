@@ -75,9 +75,17 @@ Prebuilt binaries for Linux, macOS and Windows are attached to every [release](h
 > [!NOTE]
 > These binaries are **not code-signed or notarized** (that requires a paid Apple Developer account). They are safe, but the OS may warn you on first launch. See the platform notes below.
 
+### macOS app
+
+Releases after v2.5.1 include an app with an icon, which opens without a Terminal window.
+
+1. Download [rusty-autoclicker-macos-app.zip](https://github.com/MrTanoshii/rusty-autoclicker/releases/latest/download/rusty-autoclicker-macos-app.zip), open it, and move **Rusty AutoClicker** to Applications.
+2. Open the app. macOS blocks it the first time: allow it in **System Settings → Privacy & Security → "Open Anyway"**.
+3. Grant the [permissions](#macos-permissions).
+
 ### macOS (manual download)
 
-Because the binary is unsigned, double-clicking the `.tar.gz` in Finder makes macOS Gatekeeper show *"Apple could not verify … is free of malware"*. To avoid it, **extract from the Terminal instead of Finder** — the command-line `tar` does not propagate the quarantine flag:
+This is the bare program, to run from a terminal. Because the binary is unsigned, double-clicking the `.tar.gz` in Finder makes macOS Gatekeeper show *"Apple could not verify … is free of malware"*. To avoid it, **extract from the Terminal instead of Finder** — the command-line `tar` does not propagate the quarantine flag:
 
 ```shell
 # Download (curl does not set the quarantine flag either)
@@ -97,6 +105,8 @@ xattr -d com.apple.quarantine ./rusty-autoclicker-macos
 
 …or open it once via **System Settings → Privacy & Security → "Open Anyway"**.
 
+#### macOS permissions
+
 > [!IMPORTANT]
 > macOS requires **Accessibility** *and* **Input Monitoring** permissions for the app to read hotkeys and move/click the mouse. Grant both under **System Settings → Privacy & Security** when prompted.
 
@@ -108,16 +118,28 @@ tar -xzf rusty-autoclicker-linux.tar.gz
 ./rusty-autoclicker-linux
 ```
 
+The binary is built on Ubuntu 24.04. If an older system reports a missing `GLIBC` version, [install from source](#install-from-source-with-cargo).
+
 ### Windows
 
 Download `rusty-autoclicker-windows.exe` from the [latest release](https://github.com/MrTanoshii/rusty-autoclicker/releases/latest) and run it. SmartScreen may warn about an unrecognized publisher — choose **More info → Run anyway**.
+
+### Check a download
+
+Releases after v2.5.1 record which commit and workflow built each file. With the [GitHub CLI](https://cli.github.com/), check a download with:
+
+```shell
+gh attestation verify rusty-autoclicker-linux.tar.gz --repo MrTanoshii/rusty-autoclicker
+```
+
+The licences of everything built into the app are in `rusty-autoclicker-licenses.txt`, attached to the same releases.
 
 ### Install from source with Cargo
 
 If you have the [Rust toolchain](https://rustup.rs/), you can build and install directly — locally compiled binaries are never quarantined:
 
 ```shell
-cargo install --git https://github.com/MrTanoshii/rusty-autoclicker
+cargo install --locked --git https://github.com/MrTanoshii/rusty-autoclicker
 ```
 
 On Linux, install the [system dependencies](#linux) first.
