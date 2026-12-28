@@ -80,8 +80,8 @@ impl Default for RustyAutoClickerApp {
             click_amount_str: DEFAULT_CLICK_AMOUNT_STR.to_owned(),
             click_x_str: DEFAULT_CLICK_X_STR.to_owned(),
             click_y_str: DEFAULT_CLICK_Y_STR.to_owned(),
-            speed_min_str: MOUSE_TWEEN_SPEED_MIN_PX_S.to_string(),
-            speed_max_str: MOUSE_TWEEN_SPEED_MAX_PX_S.to_string(),
+            speed_min_str: MOUSE_GLIDE_SPEED_MIN_PX_S.to_string(),
+            speed_max_str: MOUSE_GLIDE_SPEED_MAX_PX_S.to_string(),
 
             // Time
             last_now: Instant::now(),
@@ -232,12 +232,12 @@ impl RustyAutoClickerApp {
         let min = self
             .speed_min_str
             .parse()
-            .unwrap_or(MOUSE_TWEEN_SPEED_MIN_PX_S)
+            .unwrap_or(MOUSE_GLIDE_SPEED_MIN_PX_S)
             .max(1.0);
         let max = self
             .speed_max_str
             .parse()
-            .unwrap_or(MOUSE_TWEEN_SPEED_MAX_PX_S)
+            .unwrap_or(MOUSE_GLIDE_SPEED_MAX_PX_S)
             .max(min);
         (min, max)
     }

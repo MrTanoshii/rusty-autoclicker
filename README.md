@@ -19,6 +19,7 @@
 - [Installation](#installation-top)
 - [Building from Source](#building-from-source-top)
 - [Contributing](#contributing-top)
+- [Acknowledgements](#acknowledgements-top)
 
 ## Screenshots [:top:](#table-of-content)
 
@@ -47,9 +48,9 @@ Features that currently are or will be implemented.
 - [x] Free and Open Source Software
 - [x] Bot Mode
 - [ ] Humanlike Mode
-  - [x] Tweening when moving to desired click position
+  - [x] Tweening when moving to desired click position (natural acceleration, correction and timing)
   - [x] Randomizing time between clicks
-  - [x] Randomizing click duration
+  - [x] Randomizing click duration (how long the button stays pressed)
   - [ ] Random mouse movement between clicks (if click interval permits)
   - [x] Setting for min/max move speed
 - [x] Mouse & Preset Coordinates Mode
@@ -165,3 +166,7 @@ cargo build --release
 ## Contributing [:top:](#table-of-content)
 
 Please follow the [CONTRIBUTING.md](CONTRIBUTING.md) guide.
+
+## Acknowledgements [:top:](#table-of-content)
+
+The Humanlike Mode mouse movement is based on the `human()` formula from [I spent 4 days trying to fake a human mouse](https://sylvestre.dev/blog/human-mouse-movement) by Sylvestre Graziani.

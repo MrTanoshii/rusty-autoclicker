@@ -8,6 +8,7 @@ use eframe::egui;
 mod app;
 mod defines;
 mod gui;
+mod humanlike;
 mod types;
 mod utils;
 

@@ -106,6 +106,7 @@ impl RustyAutoClickerApp {
             },
             mouse_coord,
             speed_range,
+            interval,
             self.rng_thread.clone(),
         );
 

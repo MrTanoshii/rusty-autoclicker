@@ -1,4 +1,7 @@
-use std::{env, thread, time::Duration};
+use std::{
+    env, thread,
+    time::{Duration, Instant},
+};
 
 use eframe::emath::Numeric;
 use rand::{RngExt, prelude::ThreadRng};
@@ -6,13 +9,8 @@ use rdev::{EventType, SimulateError, simulate};
 use sanitizer::prelude::StringSanitizer;
 
 use crate::{
-    defines::{
-        APP_ICON, DURATION_CLICK_MAX, DURATION_CLICK_MIN, DURATION_DOUBLE_CLICK_MAX,
-        DURATION_DOUBLE_CLICK_MIN, MOUSE_TWEEN_CURVE_MAX_PX, MOUSE_TWEEN_CURVE_RATIO_MAX,
-        MOUSE_TWEEN_CURVE_RATIO_MIN, MOUSE_TWEEN_DELAY_JITTER_FRAC, MOUSE_TWEEN_MIN_STEPS,
-        MOUSE_TWEEN_STEP_PX, MOUSE_TWEEN_TREMOR_DIST_THRESHOLD_PX, MOUSE_TWEEN_TREMOR_MAX_FAR,
-        MOUSE_TWEEN_TREMOR_MAX_NEAR, MOUSE_TWEEN_TREMOR_PX,
-    },
+    defines::{APP_ICON, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
+    humanlike::{click_hold, glide_duration, glide_path},
     types::{AppMode, ClickButton, ClickInfo, ClickPosition},
 };
 
@@ -108,51 +106,15 @@ fn send(event_type: &EventType) {
     }
 }
 
-/// Evaluate a cubic Bezier curve at parameter `t` in [0, 1].
-fn cubic_bezier(
-    p0: (f64, f64),
-    p1: (f64, f64),
-    p2: (f64, f64),
-    p3: (f64, f64),
-    t: f64,
-) -> (f64, f64) {
-    let u = 1.0 - t;
-    let w0 = u * u * u;
-    let w1 = 3.0 * u * u * t;
-    let w2 = 3.0 * u * t * t;
-    let w3 = t * t * t;
-    (
-        w0 * p0.0 + w1 * p1.0 + w2 * p2.0 + w3 * p3.0,
-        w0 * p0.1 + w1 * p1.1 + w2 * p2.1 + w3 * p3.1,
-    )
-}
-
-/// Smoothstep ease-in-out: slow start, fast middle, slow end.
-fn ease_in_out(t: f64) -> f64 {
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// Maximum number of extra mid-tween hand tremors for a glide of `distance` px.
-fn mid_tremor_max(distance: f64) -> u64 {
-    if distance < MOUSE_TWEEN_TREMOR_DIST_THRESHOLD_PX {
-        MOUSE_TWEEN_TREMOR_MAX_NEAR
-    } else {
-        MOUSE_TWEEN_TREMOR_MAX_FAR
-    }
-}
-
-/// [Humanlike] Glide the mouse from `start_coords` to `click_coord` along a
-/// randomized cubic Bezier curve with ease-in-out timing and occasional hand
-/// tremor (at the start and end of the glide, plus up to one or two random
-/// mid-tween steps depending on distance), mimicking human movement. The
-/// final event lands exactly on `click_coord`.
+/// [Humanlike] Glide the mouse from `start_coords` to `click_coord` like a
+/// hand would, see [`glide_path`]. The final event lands exactly on
+/// `click_coord`.
 ///
 /// # Arguments
 ///
 /// * `click_coord` - The click coordinates
 /// * `start_coords` - The starting mouse coordinates
-/// * `speed_range` - The (min, max) glide speed in px/s; the actual speed is
-///   randomized within it
+/// * `speed_range` - The (min, max) average glide speed in px/s
 /// * `rng_thread` - The random number generator
 fn move_to(
     click_coord: (f64, f64),
@@ -160,85 +122,30 @@ fn move_to(
     speed_range: (f64, f64),
     rng_thread: &mut ThreadRng,
 ) {
-    let dx = click_coord.0 - start_coords.0;
-    let dy = click_coord.1 - start_coords.1;
-    let distance = dx.hypot(dy);
-    if distance < f64::EPSILON {
-        send(&EventType::MouseMove {
-            x: click_coord.0,
-            y: click_coord.1,
-        });
-        return;
-    }
-
-    let steps = ((distance / MOUSE_TWEEN_STEP_PX).ceil() as u64).max(MOUSE_TWEEN_MIN_STEPS);
-
-    // Randomized control points: bow the curve perpendicular to the straight
-    // line, independently per control point (yields C-arcs and S-curves)
-    let perp = (-dy / distance, dx / distance);
-    let bow = (distance
-        * rng_thread.random_range(MOUSE_TWEEN_CURVE_RATIO_MIN..=MOUSE_TWEEN_CURVE_RATIO_MAX))
-    .min(MOUSE_TWEEN_CURVE_MAX_PX);
-    let offset1 = bow * rng_thread.random_range(-1.0..=1.0);
-    let offset2 = bow * rng_thread.random_range(-1.0..=1.0);
-    let p1 = (
-        start_coords.0 + 0.30 * dx + perp.0 * offset1,
-        start_coords.1 + 0.30 * dy + perp.1 * offset1,
-    );
-    let p2 = (
-        start_coords.0 + 0.70 * dx + perp.0 * offset2,
-        start_coords.1 + 0.70 * dy + perp.1 * offset2,
-    );
-
-    // Hand tremor at the start and end of the glide (the final step stays
-    // exact), plus up to one (short move) or two (long move) tremors at
-    // random mid-tween steps
-    let mut tremor_steps = vec![1, steps - 1];
-    for _ in 0..rng_thread.random_range(0..=mid_tremor_max(distance)) {
-        tremor_steps.push(rng_thread.random_range(2..=steps - 2));
-    }
-
-    // Random glide speed within the configured range
-    let speed = rng_thread.random_range(speed_range.0..=speed_range.1.max(speed_range.0));
-    let step_delay_s = distance / speed / steps as f64;
+    let distance = (click_coord.0 - start_coords.0).hypot(click_coord.1 - start_coords.1);
+    let duration = glide_duration(distance, speed_range, rng_thread);
+    let path = glide_path(start_coords, click_coord, duration, rng_thread);
 
     #[cfg(debug_assertions)]
     println!(
-        "Tweening from {start_coords:?} to {click_coord:?}: distance {distance:.1}px, speed {speed:.0}px/s, {steps} steps, bow {bow:.1}px, tremors at {tremor_steps:?}"
+        "Gliding from {start_coords:?} to {click_coord:?}: distance {distance:.1}px in {duration:?}, {} points",
+        path.len()
     );
 
-    for i in 1..=steps {
-        let t = ease_in_out(i as f64 / steps as f64);
-        let (x, y) = if i == steps {
-            // land exactly on the target, a click follows
-            click_coord
-        } else {
-            let (x, y) = cubic_bezier(start_coords, p1, p2, click_coord, t);
-            if tremor_steps.contains(&i) {
-                (
-                    x + rng_thread.random_range(-MOUSE_TWEEN_TREMOR_PX..=MOUSE_TWEEN_TREMOR_PX),
-                    y + rng_thread.random_range(-MOUSE_TWEEN_TREMOR_PX..=MOUSE_TWEEN_TREMOR_PX),
-                )
-            } else {
-                (x, y)
-            }
-        };
-        send(&EventType::MouseMove { x, y });
-
-        if i < steps {
-            thread::sleep(Duration::from_secs_f64(
-                step_delay_s
-                    * rng_thread.random_range(
-                        (1.0 - MOUSE_TWEEN_DELAY_JITTER_FRAC)
-                            ..=(1.0 + MOUSE_TWEEN_DELAY_JITTER_FRAC),
-                    ),
-            ));
-        }
+    // Wait until each point is due rather than for a fixed delay, so that the
+    // time spent sending events does not add up and slow the glide down
+    let glide_start = Instant::now();
+    for point in path {
+        thread::sleep(point.at.saturating_sub(glide_start.elapsed()));
+        send(&EventType::MouseMove {
+            x: point.coord.0,
+            y: point.coord.1,
+        });
     }
 }
 
 /// Move the mouse to `click_coord`, honoring the app mode: an instant jump in
-/// [`Bot`](AppMode::Bot), or a step-wise humanlike glide in
+/// [`Bot`](AppMode::Bot), or a humanlike glide in
 /// [`Humanlike`](AppMode::Humanlike) (skipped when already at the target).
 /// Shared by autoclick and click-and-hold.
 ///
@@ -247,8 +154,8 @@ fn move_to(
 /// * `app_mode` - The app mode
 /// * `click_coord` - The target coordinates
 /// * `start_coords` - The current mouse coordinates (humanlike start point)
-/// * `speed_range` - The (min, max) humanlike glide speed in px/s
-/// * `rng_thread` - The random number generator (humanlike tweening)
+/// * `speed_range` - The (min, max) average humanlike glide speed in px/s
+/// * `rng_thread` - The random number generator (humanlike glide)
 pub fn move_mouse_to(
     app_mode: AppMode,
     click_coord: (f64, f64),
@@ -287,10 +194,13 @@ pub fn release_button(button: ClickButton) {
     }
 }
 
+/// Press and release the button/key, optionally keeping it down for `hold`.
 fn click_once(button: ClickButton, hold: Option<Duration>) {
+    let pressed_at = Instant::now();
     press_button(button);
     if let Some(hold) = hold {
-        thread::sleep(hold);
+        // `send` may already have waited for the OS, count it in the hold
+        thread::sleep(hold.saturating_sub(pressed_at.elapsed()));
     }
     release_button(button);
 }
@@ -302,13 +212,15 @@ fn click_once(button: ClickButton, hold: Option<Duration>) {
 /// * `app_mode` - The app mode
 /// * `click_info` - The click information
 /// * `mouse_coord` - The mouse coordinates
-/// * `speed_range` - The (min, max) humanlike glide speed in px/s
+/// * `speed_range` - The (min, max) average humanlike glide speed in px/s
+/// * `interval` - The click interval in milliseconds (limits the humanlike hold)
 /// * `rng_thread` - The random number generator thread
 pub fn autoclick(
     app_mode: AppMode,
     click_info: ClickInfo,
     mouse_coord: (i32, i32),
     speed_range: (f64, f64),
+    interval: u64,
     mut rng_thread: ThreadRng,
 ) {
     // Number of press/release cycles required
@@ -341,6 +253,18 @@ pub fn autoclick(
             click_info.click_coord.1
         );
 
+        // Move mouse to saved coordinates if requested, once: both clicks of a
+        // double click happen in place
+        if click_info.click_position == ClickPosition::Coord {
+            move_mouse_to(
+                app_mode,
+                click_info.click_coord,
+                mouse_coord,
+                speed_range,
+                &mut rng_thread,
+            );
+        }
+
         // perform clicks
         for n in 1..=run_amount {
             // Sleep between clicks
@@ -350,21 +274,8 @@ pub fn autoclick(
                 ));
             }
 
-            // Move mouse to saved coordinates if requested
-            if click_info.click_position == ClickPosition::Coord {
-                move_mouse_to(
-                    app_mode,
-                    click_info.click_coord,
-                    mouse_coord,
-                    speed_range,
-                    &mut rng_thread,
-                );
-            }
-
             // Press, hold for a randomized human-like duration, then release
-            let hold = Duration::from_millis(
-                rng_thread.random_range(DURATION_CLICK_MIN..DURATION_CLICK_MAX),
-            );
+            let hold = click_hold(interval, run_amount, &mut rng_thread);
             click_once(click_info.click_btn, Some(hold));
         }
     }
@@ -435,40 +346,5 @@ mod tests {
         assert_eq!(interval_ms(0, 0, 0, 100), 100);
         assert_eq!(interval_ms(1, 0, 0, 0), 3_600_000);
         assert_eq!(interval_ms(0, 1, 1, 1), 61_001);
-    }
-
-    #[test]
-    fn cubic_bezier_hits_endpoints() {
-        let p0 = (10.0, 20.0);
-        let p1 = (50.0, -30.0);
-        let p2 = (120.0, 80.0);
-        let p3 = (200.0, 40.0);
-        assert_eq!(cubic_bezier(p0, p1, p2, p3, 0.0), p0);
-        assert_eq!(cubic_bezier(p0, p1, p2, p3, 1.0), p3);
-    }
-
-    #[test]
-    fn cubic_bezier_midpoint_known_value() {
-        // At t = 0.5 the weights are 1/8, 3/8, 3/8, 1/8
-        let (x, y) = cubic_bezier((0.0, 0.0), (8.0, 0.0), (0.0, 8.0), (8.0, 8.0), 0.5);
-        assert!((x - 4.0).abs() < 1e-9);
-        assert!((y - 4.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn mid_tremor_max_depends_on_distance() {
-        assert_eq!(mid_tremor_max(50.0), 1);
-        assert_eq!(mid_tremor_max(479.9), 1);
-        assert_eq!(mid_tremor_max(480.0), 2);
-        assert_eq!(mid_tremor_max(1500.0), 2);
-    }
-
-    #[test]
-    fn ease_in_out_boundaries_and_symmetry() {
-        assert_eq!(ease_in_out(0.0), 0.0);
-        assert_eq!(ease_in_out(1.0), 1.0);
-        assert!((ease_in_out(0.5) - 0.5).abs() < 1e-9);
-        assert!(ease_in_out(0.25) < ease_in_out(0.5));
-        assert!(ease_in_out(0.5) < ease_in_out(0.75));
     }
 }

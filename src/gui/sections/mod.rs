@@ -3,7 +3,7 @@ use eframe::egui;
 
 use crate::{
     RustyAutoClickerApp,
-    defines::{MOUSE_TWEEN_SPEED_MAX_PX_S, MOUSE_TWEEN_SPEED_MIN_PX_S},
+    defines::{MOUSE_GLIDE_SPEED_MAX_PX_S, MOUSE_GLIDE_SPEED_MIN_PX_S},
     types::InteractionMode,
 };
 
@@ -22,14 +22,14 @@ impl RustyAutoClickerApp {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.speed_max_str)
                         .desired_width(40.0f32)
-                        .hint_text(MOUSE_TWEEN_SPEED_MAX_PX_S.to_string()),
+                        .hint_text(MOUSE_GLIDE_SPEED_MAX_PX_S.to_string()),
                 );
 
                 ui.label("to");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.speed_min_str)
                         .desired_width(40.0f32)
-                        .hint_text(MOUSE_TWEEN_SPEED_MIN_PX_S.to_string()),
+                        .hint_text(MOUSE_GLIDE_SPEED_MIN_PX_S.to_string()),
                 );
             });
         });

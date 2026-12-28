@@ -12,25 +12,35 @@ pub const FONT_FAMILY: FontFamily = FontFamily::Monospace;
 pub const WINDOW_WIDTH: f32 = 550.0;
 pub const WINDOW_HEIGHT: f32 = 341.0;
 
-// ranges for click durations
-pub const DURATION_CLICK_MIN: u64 = 20;
-pub const DURATION_CLICK_MAX: u64 = 40;
+// pause between the two clicks of a double click
 pub const DURATION_DOUBLE_CLICK_MIN: u64 = 30;
 pub const DURATION_DOUBLE_CLICK_MAX: u64 = 60;
 
-// humanlike mouse tweening
-pub const MOUSE_TWEEN_STEP_PX: f64 = 10.0; // approx. path distance per step
-pub const MOUSE_TWEEN_MIN_STEPS: u64 = 4; // floor so short moves still glide
-pub const MOUSE_TWEEN_CURVE_RATIO_MIN: f64 = 0.05; // curve bow, fraction of distance
-pub const MOUSE_TWEEN_CURVE_RATIO_MAX: f64 = 0.18;
-pub const MOUSE_TWEEN_CURVE_MAX_PX: f64 = 120.0; // bow cap for long moves
-pub const MOUSE_TWEEN_TREMOR_PX: f64 = 1.5; // hand tremor amplitude
-pub const MOUSE_TWEEN_TREMOR_DIST_THRESHOLD_PX: f64 = 480.0; // far moves allow more mid-tween tremors
-pub const MOUSE_TWEEN_TREMOR_MAX_NEAR: u64 = 1; // max mid-tween tremors below threshold
-pub const MOUSE_TWEEN_TREMOR_MAX_FAR: u64 = 2; // max mid-tween tremors at/above threshold
-pub const MOUSE_TWEEN_DELAY_JITTER_FRAC: f64 = 0.5; // per-step delay jitter: ±50%
-pub const MOUSE_TWEEN_SPEED_MIN_PX_S: f64 = 1500.0; // default glide speed range
-pub const MOUSE_TWEEN_SPEED_MAX_PX_S: f64 = 4000.0;
+// humanlike click: how long the button stays pressed
+pub const CLICK_HOLD_MEDIAN_MS: f64 = 85.0; // unhurried press
+pub const CLICK_HOLD_MEDIAN_FLOOR_MS: f64 = 30.0; // fastest typical press
+pub const CLICK_HOLD_INTERVAL_FRAC: f64 = 0.5; // share of the click interval a press may take
+pub const CLICK_HOLD_SPREAD: f64 = 0.25; // log-normal spread
+pub const CLICK_HOLD_MIN_MS: f64 = 20.0;
+pub const CLICK_HOLD_MAX_MS: f64 = 250.0;
+
+// humanlike mouse glide: duration
+pub const MOUSE_FITTS_BASE_MS: f64 = 309.0; // Fitts's law, fitted on recorded human movements
+pub const MOUSE_FITTS_PER_BIT_MS: f64 = 112.0;
+pub const MOUSE_FITTS_TARGET_PX: f64 = 40.0; // assumed width of the clicked target
+pub const MOUSE_GLIDE_TIME_SPREAD: f64 = 0.25; // log-normal spread
+pub const MOUSE_GLIDE_SPEED_MIN_PX_S: f64 = 100.0; // default limits of the average speed
+pub const MOUSE_GLIDE_SPEED_MAX_PX_S: f64 = 4000.0;
+
+// humanlike mouse glide: path (AIM, BOW: fraction of distance)
+pub const MOUSE_GLIDE_AIM_ALONG_MEAN: f64 = 0.95; // the first movement tends to land short
+pub const MOUSE_GLIDE_AIM_ALONG_SD: f64 = 0.04;
+pub const MOUSE_GLIDE_AIM_ACROSS_SD: f64 = 0.03;
+pub const MOUSE_GLIDE_BOW_SD: f64 = 0.05; // sideways arc
+pub const MOUSE_GLIDE_NOISE_SD: f64 = 0.02; // fraction of the distance covered per report
+pub const MOUSE_GLIDE_NOISE_DECAY: f64 = 0.8; // noise kept from one report to the next
+pub const MOUSE_GLIDE_REPORT_MS: f64 = 8.0; // 125 Hz, the standard USB mouse rate
+pub const MOUSE_GLIDE_REPORT_JITTER_MS: f64 = 0.6;
 
 // Default input values
 pub const DEFAULT_HR_STR: &str = "0";
