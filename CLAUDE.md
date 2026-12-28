@@ -22,7 +22,7 @@ cargo test
 
 - `rust-toolchain.toml` sets the Rust version, and CI uses the same one. rustup downloads it the first time `cargo` runs.
 - The checks compile only this computer's OS. If you change code behind a `target_os` condition, say which systems you couldn't check.
-- CI runs the same three checks, on Linux only, and builds all three systems.
+- CI runs the same three checks, on Linux only, and builds all three systems in release mode, where a warning is an error.
 - `cargo fmt` rewrites every file. If another session has uncommitted source changes, use `--check` and fix only your own files.
 
 ## Git

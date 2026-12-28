@@ -6,12 +6,18 @@ on:
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   workflow_dispatch:
 

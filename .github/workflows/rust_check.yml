@@ -5,6 +5,9 @@ on:
       - "**.md" # tests/docs.rs checks the docs
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -12,6 +15,9 @@ on:
       - "**.md" # tests/docs.rs checks the docs
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -57,7 +63,7 @@ jobs:
       - name: Setup rdev dependencies
         run: sudo apt-get --assume-yes install libxtst-dev
       - name: Lint Rust code
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
   check:
     name: Check
@@ -75,7 +81,7 @@ jobs:
       - name: Setup rdev dependencies
         run: sudo apt-get --assume-yes install libxtst-dev
       - name: Check
-        run: cargo check
+        run: cargo check --locked
 
   test:
     name: Test
@@ -93,4 +99,4 @@ jobs:
       - name: Setup rdev dependencies
         run: sudo apt-get --assume-yes install libxtst-dev
       - name: Test
-        run: cargo test
+        run: cargo test --locked

@@ -6,12 +6,18 @@ on:
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "assets/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -27,5 +33,5 @@ jobs:
     name: Linux GNU Build
     uses: ./.github/workflows/build.yml
     with:
-      os: ubuntu-latest
+      os: ubuntu-24.04 # as in build_artifacts.yml
       target: x86_64-unknown-linux-gnu

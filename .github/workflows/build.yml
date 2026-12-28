@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       os:
-        description: Runner to build on (e.g. ubuntu-latest)
+        description: Runner to build on (e.g. ubuntu-24.04)
         required: true
         type: string
       target:
@@ -32,9 +32,11 @@ jobs:
           toolchain: "1.101" # matches Cargo.toml rust-version
           target: ${{ inputs.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ inputs.target }} # both macOS targets build on the same runner
 
       - name: Setup dependencies [Linux]
-        if: inputs.os == 'ubuntu-latest'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           # device_query
@@ -44,5 +46,11 @@ jobs:
           # eframe
           sudo apt-get --assume-yes install libxkbcommon-dev
 
+      # Release mode, because that is where src/main.rs turns warnings into errors:
+      # a warning on one system would otherwise first show up during a release.
+      # Without LTO, to keep it quick.
       - name: Build
-        run: cargo build --verbose --target ${{ inputs.target }}
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release --locked --verbose --target ${{ inputs.target }}
