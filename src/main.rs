@@ -44,7 +44,6 @@ fn main() {
             .with_decorations(true)
             .with_inner_size(egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT))
             .with_resizable(true)
-            .with_transparent(true)
             .with_icon(load_icon()),
         ..Default::default()
     };

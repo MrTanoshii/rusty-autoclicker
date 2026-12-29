@@ -187,8 +187,9 @@ impl RustyAutoClickerApp {
 }
 
 impl eframe::App for RustyAutoClickerApp {
-    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        egui::Rgba::TRANSPARENT.to_array() // Make sure we don't paint anything behind the rounded corners
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        // Blend in wherever the panels don't cover the window, such as below the "Set Coords" bar
+        visuals.panel_fill.to_normalized_gamma_f32()
     }
 
     /// Runs every pass, including while the window is hidden/minimized, as long as a repaint was requested.
