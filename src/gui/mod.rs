@@ -6,7 +6,7 @@ use eframe::egui;
 use crate::{
     RustyAutoClickerApp,
     types::{ClickInfo, InteractionMode},
-    utils::{autoclick, click_due},
+    utils::{autoclick, click_due, desktop_origin, set_move_origin},
 };
 
 mod sections;
@@ -21,6 +21,22 @@ impl RustyAutoClickerApp {
         let keys = device_state.get_keys();
         self.mouse = mouse.clone();
         (mouse, keys)
+    }
+
+    /// Pick up the monitor layout for the next run or hold. Only while idle, so
+    /// that it never slows down the clicks, and only on Windows, see
+    /// [`set_move_origin`].
+    fn update_move_origin(&self, frame: &eframe::Frame) {
+        if !cfg!(target_os = "windows") || !self.is_idle() {
+            return;
+        }
+        if let Some(window) = frame.winit_window() {
+            let corners = window.available_monitors().map(|monitor| {
+                let corner = monitor.position();
+                (corner.x, corner.y)
+            });
+            set_move_origin(desktop_origin(corners));
+        }
     }
 
     /// Close the hotkeys window once Escape is pressed and then released, but
@@ -176,7 +192,7 @@ impl eframe::App for RustyAutoClickerApp {
     }
 
     /// Runs every pass, including while the window is hidden/minimized, as long as a repaint was requested.
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // Print time to between start of old and new frames
         #[cfg(debug_assertions)]
         println!(
@@ -199,6 +215,9 @@ impl eframe::App for RustyAutoClickerApp {
         let click_coord = self.parsed_click_coord();
 
         self.handle_hotkey_window_escape(&keys);
+
+        // Before the toggles, which may move the mouse right away
+        self.update_move_origin(frame);
 
         // Sample the clock once, before the toggle, and reuse it for the click timing
         let update_now = Instant::now();

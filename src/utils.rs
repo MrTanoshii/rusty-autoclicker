@@ -18,6 +18,9 @@ use crate::{
 /// The button/key that is down right now, for [`release_pressed`]
 static PRESSED: Mutex<Option<ClickButton>> = Mutex::new(None);
 
+/// Where mouse moves are measured from, see [`set_move_origin`]
+static MOVE_ORIGIN: Mutex<(i32, i32)> = Mutex::new((0, 0));
+
 /// Load icon from memory and return it
 pub fn load_icon() -> eframe::egui::IconData {
     let (icon_rgba, icon_width, icon_height) = {
@@ -95,6 +98,31 @@ pub fn click_due(last_click: Option<Instant>, now: Instant, interval: u64) -> bo
     })
 }
 
+/// The top-left corner of the area all monitors cover together, from the
+/// top-left corner of each. It is negative when a monitor sits above or to the
+/// left of the primary one, whose own corner is (0, 0).
+pub fn desktop_origin(monitors: impl IntoIterator<Item = (i32, i32)>) -> (i32, i32) {
+    monitors
+        .into_iter()
+        .reduce(|origin, corner| (origin.0.min(corner.0), origin.1.min(corner.1)))
+        .unwrap_or_default()
+}
+
+/// Set the point that mouse moves are measured from. On Windows, `rdev` measures
+/// them from the [`desktop_origin`], while the mouse position is read relative to
+/// the primary monitor. Elsewhere both use the same point, so it stays (0, 0).
+pub fn set_move_origin(origin: (i32, i32)) {
+    *MOVE_ORIGIN.lock().unwrap_or_else(PoisonError::into_inner) = origin;
+}
+
+/// The event that moves the mouse to `coord`, measured from `origin`.
+fn move_event(coord: (f64, f64), origin: (i32, i32)) -> EventType {
+    EventType::MouseMove {
+        x: coord.0 - f64::from(origin.0),
+        y: coord.1 - f64::from(origin.1),
+    }
+}
+
 /// Send the simulated event (`rdev` crate)
 ///
 /// # Arguments
@@ -143,13 +171,11 @@ fn move_to(
 
     // Wait until each point is due rather than for a fixed delay, so that the
     // time spent sending events does not add up and slow the glide down
+    let origin = *MOVE_ORIGIN.lock().unwrap_or_else(PoisonError::into_inner);
     let glide_start = Instant::now();
     for point in path {
         thread::sleep(point.at.saturating_sub(glide_start.elapsed()));
-        send(&EventType::MouseMove {
-            x: point.coord.0,
-            y: point.coord.1,
-        });
+        send(&move_event(point.coord, origin));
     }
 }
 
@@ -173,10 +199,10 @@ pub fn move_mouse_to(
     rng_thread: &mut ThreadRng,
 ) {
     match app_mode {
-        AppMode::Bot => send(&EventType::MouseMove {
-            x: click_coord.0,
-            y: click_coord.1,
-        }),
+        AppMode::Bot => {
+            let origin = *MOVE_ORIGIN.lock().unwrap_or_else(PoisonError::into_inner);
+            send(&move_event(click_coord, origin));
+        }
         AppMode::Humanlike => {
             let start = (start_coords.0.to_f64(), start_coords.1.to_f64());
             // only move if start pos and click pos are not identical
@@ -380,6 +406,34 @@ mod tests {
         assert_eq!(interval_ms(0, 0, 0, 100), 100);
         assert_eq!(interval_ms(1, 0, 0, 0), 3_600_000);
         assert_eq!(interval_ms(0, 1, 1, 1), 61_001);
+    }
+
+    #[test]
+    fn desktop_origin_is_the_primary_corner_without_monitors_above_or_left() {
+        assert_eq!(desktop_origin([]), (0, 0));
+        assert_eq!(desktop_origin([(0, 0)]), (0, 0));
+        assert_eq!(desktop_origin([(0, 0), (1920, 0), (0, 1080)]), (0, 0));
+    }
+
+    #[test]
+    fn desktop_origin_reaches_monitors_above_and_left() {
+        assert_eq!(desktop_origin([(0, 0), (0, -1080)]), (0, -1080));
+        assert_eq!(desktop_origin([(-1920, 200), (0, 0)]), (-1920, 0));
+        // The corner may lie on no monitor at all
+        assert_eq!(
+            desktop_origin([(0, 0), (-1920, 0), (300, -1080)]),
+            (-1920, -1080)
+        );
+    }
+
+    #[test]
+    fn moves_are_measured_from_the_origin() {
+        let to = |x, y| EventType::MouseMove { x, y };
+        assert_eq!(move_event((640.0, 500.0), (0, 0)), to(640.0, 500.0));
+        // On the primary monitor, with another one above it
+        assert_eq!(move_event((640.0, 500.0), (0, -1080)), to(640.0, 1580.0));
+        // On a monitor to the left of the primary one
+        assert_eq!(move_event((-1900.0, 20.0), (-1920, 0)), to(20.0, 20.0));
     }
 
     #[test]
