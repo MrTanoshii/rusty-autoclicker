@@ -20,57 +20,25 @@ The user should see exactly what changed without running the project.
 5. Compare each pair yourself first. A difference you didn't intend is a bug: fix it or report it.
 6. Show the user the pairs before your closing message, each "before" next to its "after", with a one-line caption naming the screen.
 7. The main session takes them, or makes sure a subagent that can does. Brief whoever builds the change only after the "before" exists.
-8. Keep the files out of the repo, except new README images the user asked for. Quit the app you started.
+8. Keep the files out of the repo, except new README images the user asked for.
 
 ## Capture steps
 
-Not yet tried from a Claude Code session: when these steps were written, the session had neither permission below. Correct them the first time you use them.
-
-**Before you start.** The user has to agree to the app being started. On macOS they also have to grant Accessibility (the app stops at launch without it) and Screen Recording (for the capture) to the program that runs your commands. If either is missing, ask the user for the pair, or report it as missing.
-
-**Start it** and keep the PID. A debug build prints a line per frame, so drop its output:
+Draw the screens into image files with the ignored test in `src/gui/screenshots.rs`. It opens no window, sends no input and needs no permission, so it doesn't need the user's go. Use a new folder outside the repo for each version, and create it first:
 
 ```bash
-cargo build
-./target/debug/rusty-autoclicker >/dev/null 2>&1 & echo $!
+SCREENSHOT_DIR=<folder> cargo test take_screenshots -- --ignored
 ```
 
-**Capture the window on macOS.** The first command prints the window's ID and size; put the ID in the second. On Windows and Linux, use the system's own window capture.
+- It writes one image per entry in `SCREENS`, named after it. If a change affects a screen or state that has no entry, add one. That screen is then missing from the "before", so add the entry there too when the old version can show it.
+- The values, mouse position and size are fixed, and saved settings aren't read. Any difference between two images comes from the code, so compare the pixels as well.
+- For a "before" from an earlier commit, run it in a worktree at that commit. The test is missing from commits up to `cd13e8c`: copy the file there, add its `mod` line to `src/gui/mod.rs`, and take out the entries that version can't show.
+- One theme (dark) and one size, `WINDOW_WIDTH` × `WINDOW_HEIGHT` in `src/defines.rs`. No other size needs a pair unless the change is about resizing.
+- The bottom bar shows a debug build warning, in both images.
 
-```bash
-swift - rusty-autoclicker <<'EOF'
-import CoreGraphics
-let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
-for w in windows where w["kCGWindowOwnerName"] as? String == CommandLine.arguments[1] {
-    print(w["kCGWindowNumber"]!, w["kCGWindowBounds"]!)
-}
-EOF
-```
+**What the images leave out.**
 
-```bash
-screencapture -o -x -l <window id> <file outside the repo>.png
-```
-
-**Sizes and themes.** One theme (dark) and one default size, `WINDOW_WIDTH` × `WINDOW_HEIGHT` in `src/defines.rs`. No other size needs a pair unless the change is about resizing.
-
-**Quit it** with `kill <pid>`, as soon as you have the image: its hotkeys work the whole time it is open.
-
-| Screen or state | How to reach it |
-|---|---|
-| Main, Bot mode | shown at start |
-| Main, Humanlike mode | "😆 Humanlike" in the top bar |
-| Keyboard button choice | "Keyboard" in the "Buttons" row |
-| Hotkeys window | "⌨ Hotkeys" in the top bar |
-| Options window | "Options" in the top bar |
-| Options window, confirming the reset | "Reset to defaults" in the Options window, then "Cancel" |
-| Waiting for a key ("PRESS ANY KEY") | a button in the Hotkeys window. The next key pressed in any program becomes the hotkey |
-| Setting coordinates | "Set Coords". The window shrinks, loses its frame and follows the mouse until Esc or a left click |
-| Running (STOP, "Remaining n", or "Starts in n s" with a start delay) | set "hr" to 1 or more, then click the START **button**, capture, click STOP. Never F6: the hotkey clicks at once, while the button waits one full interval first |
-
-**What differs between two captures anyway.** The app starts with the values and options saved by the last run, the user's own included, so check that both captures show the same ones, and put back whatever you change. The main screen shows the live mouse position and pressed keys, so park the mouse in the same place. A debug build shows a warning in the bottom bar, so use the same profile for both. The title contains the version.
-
-**What can't be captured.**
-
-- The holding state (RELEASE): entering it presses the real mouse button.
+- The window itself: title bar, icon, staying on top, position, and how it behaves. Ask the user to look, or for the pair. Don't ask for macOS permissions to capture it: the user declined them.
+- Open lists and hover texts, unless an entry is added that opens them.
 - "Middle" in the mouse button list on macOS: it isn't offered there.
 - The graphics error dialog: it needs a computer whose graphics fail to start.

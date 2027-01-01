@@ -6,7 +6,7 @@ A desktop autoclicker for Windows, Linux and macOS. One Rust crate: egui/eframe 
 
 A running app reads its hotkeys even when another window has focus, and it moves and clicks the real mouse.
 
-- Don't trigger START, HOLD, F6 or F7 in a running app. Ask the user to try them. The only exception is the START capture described in `.claude/rules/visual-changes.md`.
+- Don't trigger START, HOLD, F6 or F7 in a running app. Ask the user to try them. Screenshots don't need them: see `.claude/rules/visual-changes.md` → "Capture steps".
 - No test may call `send`, `press_button`, `release_button`, `release_pressed`, `move_mouse_to` or `autoclick` from `src/utils.rs`: they send real input. Put timing and path logic in pure functions, as `src/humanlike.rs` does, and test those with a seeded RNG.
 - Starting the app needs the user's go. On macOS, the program that starts it also needs Accessibility permission, which only the user can grant.
 
@@ -71,6 +71,7 @@ cargo test
 | `src/app.rs` | app state, reading the input fields, and starting and stopping clicks, holds and coordinate setting |
 | `src/gui/mod.rs` | the per-frame loop: reads input, handles hotkeys, decides when to click |
 | `src/gui/sections/`, `src/gui/windows.rs` | the widgets |
+| `src/gui/screenshots.rs` | draws each screen into an image file, without opening the app |
 | `src/utils.rs` | input sanitizing, and the only code that sends real input |
 | `src/settings.rs` | the options and what is remembered between runs; its header explains what is saved |
 | `src/humanlike.rs` | the pure movement and hold-time models; its header explains the maths |

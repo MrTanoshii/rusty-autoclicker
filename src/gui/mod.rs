@@ -11,6 +11,8 @@ use crate::{
     utils::{MonitorArea, autoclick, click_due, desktop_origin, in_screen_corner, set_move_origin},
 };
 
+#[cfg(test)]
+mod screenshots;
 mod sections;
 mod windows;
 

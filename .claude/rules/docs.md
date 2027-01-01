@@ -48,12 +48,12 @@ When it's built, move what was built and why into the module's header, repoint t
 | a dependency that needs a system library | the `apt-get` lists in the same three workflows · `README.md` → "OS specific requirements" |
 | an artifact's name or packing in `build_artifacts.yml` or `packaging/` | the `macos-universal` job · the `files:` pattern in `release.yml` · the download commands in `README.md` → "Installation" |
 | a CI check in `rust_check.yml` | `CLAUDE.md` → "Checks" · `CONTRIBUTING.md` → "Code Contribution Guidelines" |
-| anything visible in the window | `.claude/rules/visual-changes.md` → "Capture steps" · whether the `README.md` screenshots still match (tell the user; don't replace them unasked) |
+| anything visible in the window | `SCREENS` in `src/gui/screenshots.rs` · whether the `README.md` screenshots still match (tell the user; don't replace them unasked) |
 | an icon in a label, or anything in `assets/icon-fonts/` | `ICON_FONTS` in `src/defines.rs` · the table in `assets/icon-fonts/README.md` · the credits in `README.md` → "Acknowledgements" |
 | a feature, finished or removed | the checklist in `README.md` → "Features & Roadmap" |
-| a hotkey in `src/defines.rs`, or what START, HOLD or a hotkey does | `CLAUDE.md` → "It controls the real mouse and keyboard" · `.claude/rules/visual-changes.md` → "Capture steps" |
+| a hotkey in `src/defines.rs`, or what START, HOLD or a hotkey does | `CLAUDE.md` → "It controls the real mouse and keyboard" |
 | a function that sends input | the list in `CLAUDE.md` → "It controls the real mouse and keyboard" |
-| an OS permission the app needs | `README.md` → "Installation" · `.claude/rules/visual-changes.md` → "Capture steps" |
+| an OS permission the app needs | `README.md` → "Installation" |
 | a source file added, moved or removed | `CLAUDE.md` → "Where things are" · the `paths:` lists in `.claude/rules/` |
 | the movement or hold-time maths, or a constant it uses | the `//!` header of `src/humanlike.rs` · the source credited in `README.md` → "Acknowledgements" |
 | a command rule in `CLAUDE.md`, or `.claude/settings.json` | the other one · `.claude/rules/guidance.md` → "Permission rules" |
