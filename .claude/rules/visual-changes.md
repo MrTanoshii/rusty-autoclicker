@@ -61,11 +61,13 @@ screencapture -o -x -l <window id> <file outside the repo>.png
 | Main, Humanlike mode | "😆 Humanlike" in the top bar |
 | Keyboard button choice | "Keyboard" in the "Buttons" row |
 | Hotkeys window | "⌨ Hotkeys" in the top bar |
+| Options window | "Options" in the top bar |
+| Options window, confirming the reset | "Reset to defaults" in the Options window, then "Cancel" |
 | Waiting for a key ("PRESS ANY KEY") | a button in the Hotkeys window. The next key pressed in any program becomes the hotkey |
 | Setting coordinates | "Set Coords". The window shrinks, loses its frame and follows the mouse until Esc or a left click |
-| Running (STOP, "Remaining n") | set "hr" to 1 or more, then click the START **button**, capture, click STOP. Never F6: the hotkey clicks at once, while the button waits one full interval first |
+| Running (STOP, "Remaining n", or "Starts in n s" with a start delay) | set "hr" to 1 or more, then click the START **button**, capture, click STOP. Never F6: the hotkey clicks at once, while the button waits one full interval first |
 
-**What differs between two captures anyway.** The main screen shows the live mouse position and pressed keys, so park the mouse in the same place. A debug build shows a warning in the bottom bar, so use the same profile for both. The title contains the version.
+**What differs between two captures anyway.** The app starts with the values and options saved by the last run, the user's own included, so check that both captures show the same ones, and put back whatever you change. The main screen shows the live mouse position and pressed keys, so park the mouse in the same place. A debug build shows a warning in the bottom bar, so use the same profile for both. The title contains the version.
 
 **What can't be captured.**
 

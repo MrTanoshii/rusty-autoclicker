@@ -58,7 +58,13 @@ Features that currently are or will be implemented.
 - [x] Left/Middle/Right mouse clicks
 - [x] Single/Double mouse clicks
 - [x] User customizable hotkeys
-- [ ] Options (e.g. Display mouse & key info)
+- [x] Options
+  - [x] Keep the window always on top
+  - [x] Remember values and hotkeys between runs
+  - [x] Stop when the mouse is pushed into a corner of the screen
+  - [x] Delay before clicking starts
+  - [x] Show or hide mouse & key info
+  - [x] Reset to defaults
 
 ### Advanced features
 

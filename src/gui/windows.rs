@@ -86,4 +86,67 @@ impl RustyAutoClickerApp {
                 });
             });
     }
+
+    pub fn show_options_window(&mut self, ctx: &Context) {
+        let mut open = self.options_window_open;
+        egui::Window::new("Options")
+            .fixed_size(egui::vec2(300f32, 150f32))
+            .anchor(egui::Align2::CENTER_CENTER, [0f32, 0f32])
+            .collapsible(false)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                if ui
+                    .checkbox(&mut self.settings.always_on_top, "Always on top")
+                    .on_hover_text("Keep this window above others. Has no effect on Wayland")
+                    .changed()
+                {
+                    self.apply_window_level(ctx);
+                }
+                ui.checkbox(
+                    &mut self.settings.remember_setup,
+                    "Remember values and hotkeys",
+                )
+                .on_hover_text(
+                    "Start with the values and hotkeys from last time. These options are always remembered",
+                );
+                ui.checkbox(
+                    &mut self.settings.corner_stop,
+                    "Stop when the mouse is in a corner",
+                )
+                .on_hover_text(
+                    "Push the mouse into a corner of the screen to stop clicking or holding.\n\
+                     With \"Coords\" and a short interval, the clicks may pull the mouse back first",
+                );
+                ui.checkbox(&mut self.settings.show_info, "Show mouse and key info");
+                ui.horizontal(|ui| {
+                    ui.label("Start delay")
+                        .on_hover_text("Wait this long after START. Does not apply to HOLD");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.settings.start_delay_str)
+                            .desired_width(40.0f32)
+                            .hint_text("0"),
+                    );
+                    ui.label("sec");
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if !self.confirming_reset {
+                        self.confirming_reset = ui
+                            .button("Reset to defaults")
+                            .on_hover_text("Reset these options, the values and the hotkeys")
+                            .clicked();
+                        return;
+                    }
+                    ui.label("Reset everything?");
+                    if ui.button("Reset").clicked() {
+                        self.reset_to_defaults(ctx);
+                        self.confirming_reset = false;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.confirming_reset = false;
+                    }
+                });
+            });
+        self.options_window_open = open;
+    }
 }

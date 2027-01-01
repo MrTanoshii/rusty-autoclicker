@@ -1,8 +1,9 @@
 use std::fmt;
 
 use rdev::{Button, Key};
+use serde::{Deserialize, Serialize};
 
-#[derive(PartialEq, Eq, Copy, Clone)]
+#[derive(PartialEq, Eq, Copy, Clone, Debug, Serialize, Deserialize)]
 pub enum AppMode {
     Bot,
     Humanlike,
@@ -29,13 +30,13 @@ pub struct ClickInfo {
     pub click_type: ClickType,
 }
 
-#[derive(PartialEq, Eq, Copy, Clone)]
+#[derive(PartialEq, Eq, Copy, Clone, Debug, Serialize, Deserialize)]
 pub enum ClickPosition {
     Mouse,
     Coord,
 }
 
-#[derive(PartialEq, Eq, Debug, Copy, Clone)]
+#[derive(PartialEq, Eq, Debug, Copy, Clone, Serialize, Deserialize)]
 pub enum ClickType {
     Single,
     Double,
@@ -51,7 +52,7 @@ impl ClickType {
     }
 }
 
-#[derive(PartialEq, Copy, Clone, Debug)]
+#[derive(PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 pub enum ClickButton {
     Mouse(Button),
     Key(Key),

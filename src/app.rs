@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use device_query::{Keycode, MouseState};
 use eframe::{
@@ -6,13 +6,13 @@ use eframe::{
     epaint::FontId,
 };
 use rand::{prelude::ThreadRng, rng};
-use rdev::Button;
 
 use crate::{
     defines::*,
+    settings::{self, Settings, Setup},
     types::{AppMode, ClickButton, ClickPosition, ClickType, InteractionMode},
     utils::{
-        interval_ms, move_mouse_to, press_button, release_button, release_pressed,
+        MonitorArea, interval_ms, move_mouse_to, press_button, release_button, release_pressed,
         sanitize_i64_string, sanitize_string,
     },
 };
@@ -29,11 +29,16 @@ pub struct RustyAutoClickerApp {
     pub speed_min_str: String,
     pub speed_max_str: String,
 
+    // Options
+    pub settings: Settings,
+
     // Time
     /// When the last click was sent, or the run started; `None` when the next
     /// click is due right away
     pub last_click: Option<Instant>,
     pub frame_start: Instant,
+    /// When the run starts, later than START by the start delay
+    pub run_start: Instant,
 
     // Counter
     pub click_counter: u64,
@@ -54,6 +59,9 @@ pub struct RustyAutoClickerApp {
 
     // Window state
     pub hotkey_window_open: bool,
+    pub options_window_open: bool,
+    /// Whether the "Options" window is asking to confirm the reset
+    pub confirming_reset: bool,
     pub window_position: egui::Pos2,
 
     // Key states
@@ -66,6 +74,10 @@ pub struct RustyAutoClickerApp {
     // Mouse snapshot (polled in `logic`, displayed in `ui`)
     pub mouse: MouseState,
 
+    // Monitor layout, for stopping in a corner, and when it was read
+    pub monitors: Vec<MonitorArea>,
+    pub monitors_read: Option<Instant>,
+
     // Enums
     pub click_btn: ClickButton,
     pub click_type: ClickType,
@@ -74,31 +86,35 @@ pub struct RustyAutoClickerApp {
     pub rng_thread: ThreadRng,
 }
 
-impl Default for RustyAutoClickerApp {
-    fn default() -> Self {
+impl RustyAutoClickerApp {
+    fn with(settings: Settings, setup: Setup) -> Self {
         Self {
             // Text input strings
-            hr_str: DEFAULT_HR_STR.to_owned(),
-            min_str: DEFAULT_MIN_STR.to_owned(),
-            sec_str: DEFAULT_SEC_STR.to_owned(),
-            ms_str: DEFAULT_MS_STR.to_owned(),
-            click_amount_str: DEFAULT_CLICK_AMOUNT_STR.to_owned(),
-            click_x_str: DEFAULT_CLICK_X_STR.to_owned(),
-            click_y_str: DEFAULT_CLICK_Y_STR.to_owned(),
-            speed_min_str: MOUSE_GLIDE_SPEED_MIN_PX_S.to_string(),
-            speed_max_str: MOUSE_GLIDE_SPEED_MAX_PX_S.to_string(),
+            hr_str: setup.hr_str,
+            min_str: setup.min_str,
+            sec_str: setup.sec_str,
+            ms_str: setup.ms_str,
+            click_amount_str: setup.click_amount_str,
+            click_x_str: setup.click_x_str,
+            click_y_str: setup.click_y_str,
+            speed_min_str: setup.speed_min_str,
+            speed_max_str: setup.speed_max_str,
+
+            // Options
+            settings,
 
             // Time
             last_click: None,
             frame_start: Instant::now(),
+            run_start: Instant::now(),
 
             // Counter
             click_counter: 0u64,
 
             // Hotkeys
-            key_autoclick: HOTKEY_AUTOCLICK,
-            key_set_coord: HOTKEY_SET_COORD,
-            key_hold: HOTKEY_HOLD,
+            key_autoclick: setup.key_autoclick,
+            key_set_coord: setup.key_set_coord,
+            key_hold: setup.key_hold,
 
             // Interaction state
             mode: InteractionMode::Idle,
@@ -107,10 +123,12 @@ impl Default for RustyAutoClickerApp {
             held_button: None,
 
             // App mode
-            app_mode: AppMode::Bot,
+            app_mode: setup.app_mode,
 
             // Window state
             hotkey_window_open: false,
+            options_window_open: false,
+            confirming_reset: false,
             window_position: egui::Pos2 { x: 0f32, y: 0f32 },
 
             // Key states
@@ -123,10 +141,14 @@ impl Default for RustyAutoClickerApp {
             // Mouse snapshot
             mouse: MouseState::default(),
 
+            // Monitor layout
+            monitors: Vec::new(),
+            monitors_read: None,
+
             // Enums
-            click_btn: ClickButton::Mouse(Button::Left),
-            click_type: ClickType::Single,
-            click_position: ClickPosition::Mouse,
+            click_btn: setup.click_btn,
+            click_type: setup.click_type,
+            click_position: setup.click_position,
 
             // RNG
             rng_thread: rng(),
@@ -155,7 +177,72 @@ impl RustyAutoClickerApp {
         style.override_font_id = Some(font);
         ctx.set_global_style(style);
 
-        Default::default()
+        let (settings, setup) = cc.storage.map(settings::load).unwrap_or_default();
+        let app = Self::with(settings, setup);
+        app.apply_window_level(ctx);
+        app
+    }
+
+    /// The values to save, as they are now.
+    pub fn setup(&self) -> Setup {
+        Setup {
+            hr_str: self.hr_str.clone(),
+            min_str: self.min_str.clone(),
+            sec_str: self.sec_str.clone(),
+            ms_str: self.ms_str.clone(),
+            click_amount_str: self.click_amount_str.clone(),
+            click_x_str: self.click_x_str.clone(),
+            click_y_str: self.click_y_str.clone(),
+            speed_min_str: self.speed_min_str.clone(),
+            speed_max_str: self.speed_max_str.clone(),
+            app_mode: self.app_mode,
+            click_btn: self.click_btn,
+            click_type: self.click_type,
+            click_position: self.click_position,
+            key_autoclick: self.key_autoclick,
+            key_set_coord: self.key_set_coord,
+            key_hold: self.key_hold,
+        }
+    }
+
+    /// Put every option, value and hotkey back to its default.
+    pub fn reset_to_defaults(&mut self, ctx: &egui::Context) {
+        let setup = Setup::default();
+        self.hr_str = setup.hr_str;
+        self.min_str = setup.min_str;
+        self.sec_str = setup.sec_str;
+        self.ms_str = setup.ms_str;
+        self.click_amount_str = setup.click_amount_str;
+        self.click_x_str = setup.click_x_str;
+        self.click_y_str = setup.click_y_str;
+        self.speed_min_str = setup.speed_min_str;
+        self.speed_max_str = setup.speed_max_str;
+        self.app_mode = setup.app_mode;
+        self.click_btn = setup.click_btn;
+        self.click_type = setup.click_type;
+        self.click_position = setup.click_position;
+        self.key_autoclick = setup.key_autoclick;
+        self.key_set_coord = setup.key_set_coord;
+        self.key_hold = setup.key_hold;
+
+        self.settings = Settings::default();
+        self.apply_window_level(ctx);
+    }
+
+    /// Keep the window on top of others, or not, as the option says.
+    pub fn apply_window_level(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            if self.settings.always_on_top {
+                egui::WindowLevel::AlwaysOnTop
+            } else {
+                egui::WindowLevel::Normal
+            },
+        ));
+    }
+
+    /// Whether the hotkeys or options window is open. Runs and holds can't start then.
+    pub fn is_window_open(&self) -> bool {
+        self.hotkey_window_open || self.options_window_open
     }
 
     /// Whether an autoclick run is currently in progress.
@@ -169,9 +256,9 @@ impl RustyAutoClickerApp {
     }
 
     /// Whether interactive widgets should be disabled: an autoclick run or a
-    /// click-and-hold is in progress, or the hotkeys window is open.
+    /// click-and-hold is in progress, or the hotkeys or options window is open.
     pub fn is_busy(&self) -> bool {
-        self.is_autoclicking() || self.is_holding() || self.hotkey_window_open
+        self.is_autoclicking() || self.is_holding() || self.is_window_open()
     }
 
     /// Whether the app is idle: not autoclicking and not in any key-capture or
@@ -226,6 +313,7 @@ impl RustyAutoClickerApp {
         sanitize_i64_string(&mut self.click_y_str, INPUT_LEN_COORD);
         sanitize_string(&mut self.speed_min_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.speed_max_str, INPUT_LEN_TIME);
+        sanitize_string(&mut self.settings.start_delay_str, INPUT_LEN_DELAY);
     }
 
     /// Total click interval in milliseconds, parsed from the hr/min/sec/ms fields.
@@ -261,6 +349,11 @@ impl RustyAutoClickerApp {
         self.click_amount_str.parse().unwrap_or_default()
     }
 
+    /// How long a run waits before it starts.
+    pub fn parsed_start_delay(&self) -> Duration {
+        Duration::from_secs(self.settings.start_delay_str.parse().unwrap_or_default())
+    }
+
     /// Target click coordinates, parsed from the X/Y fields.
     pub fn parsed_click_coord(&self) -> (f64, f64) {
         (
@@ -280,6 +373,10 @@ impl RustyAutoClickerApp {
             ctx.input(|input_state| input_state.viewport().outer_rect.unwrap().min);
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(400f32, 30f32)));
         ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
+        // Whatever the option says: the bar follows the mouse over other windows
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            egui::WindowLevel::AlwaysOnTop,
+        ));
     }
 
     /// Make frame follow cursor with an offset
@@ -307,6 +404,7 @@ impl RustyAutoClickerApp {
             WINDOW_HEIGHT,
         )));
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(self.window_position));
+        self.apply_window_level(ctx);
 
         self.mode = InteractionMode::Idle;
         self.click_position = ClickPosition::Coord;
@@ -316,14 +414,15 @@ impl RustyAutoClickerApp {
     ///
     /// # Arguments
     ///
-    /// * `click_immediately` - Whether the first click is due right away, rather
-    ///   than after one interval
+    /// * `click_immediately` - Whether the first click is due as soon as the start
+    ///   delay is over, rather than one interval later
     pub fn start_autoclick(&mut self, click_immediately: bool) {
         self.click_counter = 0u64;
         self.mode = InteractionMode::Autoclicking;
         self.rng_thread = rng();
 
-        self.last_click = (!click_immediately).then(Instant::now);
+        self.run_start = Instant::now() + self.parsed_start_delay();
+        self.last_click = (!click_immediately).then_some(self.run_start);
     }
 
     /// Press the currently selected button down and hold it.

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use eframe::egui::{self, Context};
 
 use crate::{
@@ -64,7 +66,10 @@ impl RustyAutoClickerApp {
                         .desired_width(40.0f32)
                         .hint_text("0"),
                 );
-                if self.is_autoclicking() && click_amount > 0u64 {
+                let until_start = self.run_start.saturating_duration_since(Instant::now());
+                if self.is_autoclicking() && !until_start.is_zero() {
+                    ui.label(format!("Starts in {} s", until_start.as_secs_f32().ceil()));
+                } else if self.is_autoclicking() && click_amount > 0u64 {
                     let remaining_clicks = click_amount.saturating_sub(self.click_counter);
                     let remaining_text = format!("Remaining {remaining_clicks:?}");
                     ui.label(remaining_text);

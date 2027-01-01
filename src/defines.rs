@@ -2,6 +2,7 @@ use device_query::Keycode;
 use eframe::egui::FontFamily;
 
 pub const APP_NAME: &str = "Rusty AutoClicker";
+pub const APP_ID: &str = "rusty-autoclicker"; // names the folder of the saved settings
 pub const APP_ICON: &[u8] = include_bytes!("../assets/icon-64x64.ico");
 
 // Font
@@ -64,10 +65,16 @@ pub const DEFAULT_MS_STR: &str = "100";
 pub const DEFAULT_CLICK_AMOUNT_STR: &str = "0";
 pub const DEFAULT_CLICK_X_STR: &str = "0";
 pub const DEFAULT_CLICK_Y_STR: &str = "0";
+pub const DEFAULT_START_DELAY_STR: &str = "0";
 
 // Maximum lengths for sanitized numeric inputs
 pub const INPUT_LEN_TIME: usize = 5;
 pub const INPUT_LEN_COORD: usize = 7;
+pub const INPUT_LEN_DELAY: usize = 3;
+
+// Stopping in a corner of the screen
+pub const CORNER_SIZE: i32 = 3; // how close to both edges the mouse has to be
+pub const MONITORS_REFRESH_MS: u64 = 1000; // how often the monitor layout is read while idle
 
 // Hotkeys
 pub const HOTKEY_AUTOCLICK: Option<Keycode> = Some(Keycode::F6);

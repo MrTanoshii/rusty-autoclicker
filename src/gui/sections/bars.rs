@@ -15,7 +15,7 @@ impl RustyAutoClickerApp {
                         self.mode = InteractionMode::Idle;
                     };
                 } else {
-                    if self.hotkey_window_open || self.is_holding() {
+                    if self.is_window_open() || self.is_holding() {
                         ui.disable();
                     }
                     if ui.button(self.autoclick_button_label()).clicked() {
@@ -24,8 +24,6 @@ impl RustyAutoClickerApp {
                 }
 
                 ui.separator();
-                ui.label("Settings: ");
-
                 if ui
                     .add_enabled(
                         !self.is_autoclicking() && !self.is_holding(),
@@ -34,6 +32,16 @@ impl RustyAutoClickerApp {
                     .clicked()
                 {
                     self.hotkey_window_open = true
+                };
+                if ui
+                    .add_enabled(
+                        !self.is_autoclicking() && !self.is_holding(),
+                        egui::Button::new("Options"),
+                    )
+                    .clicked()
+                {
+                    self.options_window_open = true;
+                    self.confirming_reset = false;
                 };
 
                 ui.separator();

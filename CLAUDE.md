@@ -72,6 +72,7 @@ cargo test
 | `src/gui/mod.rs` | the per-frame loop: reads input, handles hotkeys, decides when to click |
 | `src/gui/sections/`, `src/gui/windows.rs` | the widgets |
 | `src/utils.rs` | input sanitizing, and the only code that sends real input |
+| `src/settings.rs` | the options and what is remembered between runs; its header explains what is saved |
 | `src/humanlike.rs` | the pure movement and hold-time models; its header explains the maths |
 | `assets/icon-fonts/` | the fonts that draw the icons in labels, and the script that builds them; its README covers both |
 | `src/defines.rs` | defaults, hotkeys, window size and tuning constants |

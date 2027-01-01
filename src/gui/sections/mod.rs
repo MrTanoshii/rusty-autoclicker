@@ -70,8 +70,8 @@ impl RustyAutoClickerApp {
                 egui::vec2(group_width, button_size.y),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    // Autoclick start/stop: disabled while holding or the hotkeys window is open
-                    let autoclick_enabled = !self.hotkey_window_open && !self.is_holding();
+                    // Autoclick start/stop: disabled while holding or another window is open
+                    let autoclick_enabled = !self.is_window_open() && !self.is_holding();
                     if ui
                         .add_enabled(
                             autoclick_enabled,
@@ -88,8 +88,8 @@ impl RustyAutoClickerApp {
                         }
                     }
 
-                    // Click & hold: disabled while autoclicking or the hotkeys window is open
-                    let hold_enabled = !self.hotkey_window_open && !self.is_autoclicking();
+                    // Click & hold: disabled while autoclicking or another window is open
+                    let hold_enabled = !self.is_window_open() && !self.is_autoclicking();
                     if ui
                         .add_enabled(
                             hold_enabled,

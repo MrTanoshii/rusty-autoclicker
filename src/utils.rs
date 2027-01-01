@@ -10,7 +10,7 @@ use rand::{RngExt, prelude::ThreadRng};
 use rdev::{EventType, SimulateError, simulate};
 
 use crate::{
-    defines::{APP_ICON, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
+    defines::{APP_ICON, CORNER_SIZE, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
     humanlike::{click_hold, glide_duration, glide_path},
     types::{AppMode, ClickButton, ClickInfo, ClickPosition},
 };
@@ -106,6 +106,50 @@ pub fn desktop_origin(monitors: impl IntoIterator<Item = (i32, i32)>) -> (i32, i
         .into_iter()
         .reduce(|origin, corner| (origin.0.min(corner.0), origin.1.min(corner.1)))
         .unwrap_or_default()
+}
+
+/// The area one monitor covers, in the unit of the mouse position. `right` and
+/// `bottom` are just outside it.
+#[derive(PartialEq, Debug, Copy, Clone)]
+pub struct MonitorArea {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl MonitorArea {
+    const fn contains(&self, (x, y): (i32, i32)) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
+/// Whether the mouse is in a corner that it can't leave outwards. Where another
+/// monitor continues past one of the two edges, the mouse may only be crossing
+/// over, so that corner doesn't count.
+pub fn in_screen_corner(mouse: (i32, i32), monitors: &[MonitorArea]) -> bool {
+    let (x, y) = mouse;
+    let on_any = |point| monitors.iter().any(|monitor| monitor.contains(point));
+    monitors
+        .iter()
+        .filter(|monitor| monitor.contains(mouse))
+        .any(|monitor| {
+            let past_side = if x - monitor.left < CORNER_SIZE {
+                monitor.left - 1
+            } else if monitor.right - x <= CORNER_SIZE {
+                monitor.right
+            } else {
+                return false;
+            };
+            let past_end = if y - monitor.top < CORNER_SIZE {
+                monitor.top - 1
+            } else if monitor.bottom - y <= CORNER_SIZE {
+                monitor.bottom
+            } else {
+                return false;
+            };
+            !on_any((past_side, y)) && !on_any((x, past_end))
+        })
 }
 
 /// Set the point that mouse moves are measured from. On Windows, `rdev` measures
@@ -337,6 +381,42 @@ pub fn autoclick(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LAPTOP: MonitorArea = MonitorArea {
+        left: 0,
+        top: 0,
+        right: 1440,
+        bottom: 900,
+    };
+    /// To the right of the laptop, and taller
+    const DESK: MonitorArea = MonitorArea {
+        left: 1440,
+        top: 0,
+        right: 3360,
+        bottom: 1080,
+    };
+
+    #[test]
+    fn corners_of_one_monitor() {
+        for corner in [(0, 0), (1439, 0), (0, 899), (1439, 899), (2, 2)] {
+            assert!(in_screen_corner(corner, &[LAPTOP]), "{corner:?}");
+        }
+        for elsewhere in [(700, 450), (0, 450), (700, 0), (3, 3), (5000, 0)] {
+            assert!(!in_screen_corner(elsewhere, &[LAPTOP]), "{elsewhere:?}");
+        }
+        assert!(!in_screen_corner((0, 0), &[]));
+    }
+
+    #[test]
+    fn corners_shared_by_two_monitors_do_not_count() {
+        let monitors = [LAPTOP, DESK];
+        for crossing in [(1439, 0), (1440, 0), (1439, 899)] {
+            assert!(!in_screen_corner(crossing, &monitors), "{crossing:?}");
+        }
+        for corner in [(0, 0), (3359, 0), (1440, 1079), (3359, 1079)] {
+            assert!(in_screen_corner(corner, &monitors), "{corner:?}");
+        }
+    }
 
     #[test]
     fn sanitize_string_keeps_digits_only() {

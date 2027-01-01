@@ -1,12 +1,14 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use device_query::{DeviceQuery, DeviceState, Keycode, MouseState};
 use eframe::egui;
 
 use crate::{
     RustyAutoClickerApp,
-    types::{ClickInfo, InteractionMode},
-    utils::{autoclick, click_due, desktop_origin, set_move_origin},
+    defines::MONITORS_REFRESH_MS,
+    settings,
+    types::{ClickInfo, ClickPosition, InteractionMode},
+    utils::{MonitorArea, autoclick, click_due, desktop_origin, in_screen_corner, set_move_origin},
 };
 
 mod sections;
@@ -39,10 +41,62 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Close the hotkeys window once Escape is pressed and then released, but
-    /// only while the app is idle.
-    fn handle_hotkey_window_escape(&mut self, keys: &[Keycode]) {
-        if !self.hotkey_window_open {
+    /// Read the monitor layout for [`stop_in_corner`](Self::stop_in_corner). Only
+    /// while idle and once in a while, so that it never slows down the clicks.
+    fn update_monitors(&mut self, frame: &eframe::Frame) {
+        let is_fresh = self
+            .monitors_read
+            .is_some_and(|read| read.elapsed() < Duration::from_millis(MONITORS_REFRESH_MS));
+        if !self.settings.corner_stop || !self.is_idle() || is_fresh {
+            return;
+        }
+        if let Some(window) = frame.winit_window() {
+            self.monitors_read = Some(Instant::now());
+            self.monitors = window
+                .available_monitors()
+                .map(|monitor| {
+                    // macOS gives the mouse position in points, the others in pixels
+                    let scale = if cfg!(target_os = "macos") {
+                        monitor.scale_factor()
+                    } else {
+                        1.0
+                    };
+                    let to_mouse_unit = |pixels: f64| (pixels / scale).round() as i32;
+                    let (corner, size) = (monitor.position(), monitor.size());
+                    let left = to_mouse_unit(corner.x.into());
+                    let top = to_mouse_unit(corner.y.into());
+                    MonitorArea {
+                        left,
+                        top,
+                        right: left + to_mouse_unit(size.width.into()),
+                        bottom: top + to_mouse_unit(size.height.into()),
+                    }
+                })
+                .collect();
+        }
+    }
+
+    /// Stop the run or hold once the mouse is in a corner of the screen, if that
+    /// option is on. Not when the clicks themselves go to a corner.
+    fn stop_in_corner(&mut self, mouse: (i32, i32), click_coord: (f64, f64)) {
+        if !self.settings.corner_stop || !in_screen_corner(mouse, &self.monitors) {
+            return;
+        }
+        let target = (click_coord.0 as i32, click_coord.1 as i32);
+        if self.click_position == ClickPosition::Coord && in_screen_corner(target, &self.monitors) {
+            return;
+        }
+        if self.is_autoclicking() {
+            self.mode = InteractionMode::Idle;
+        } else if self.is_holding() {
+            self.stop_hold();
+        }
+    }
+
+    /// Close the hotkeys or options window once Escape is pressed and then
+    /// released, but only while the app is idle.
+    fn handle_window_escape(&mut self, keys: &[Keycode]) {
+        if !self.is_window_open() {
             return;
         }
         if keys.contains(&Keycode::Escape) {
@@ -51,6 +105,7 @@ impl RustyAutoClickerApp {
             // Close only if app is not busy
             if self.is_idle() {
                 self.hotkey_window_open = false;
+                self.options_window_open = false;
             }
             self.key_pressed_esc = false;
         }
@@ -64,7 +119,7 @@ impl RustyAutoClickerApp {
             self.key_pressed_autoclick = false;
             if self.is_autoclicking() {
                 self.mode = InteractionMode::Idle;
-            } else if self.is_idle() && !self.hotkey_window_open {
+            } else if self.is_idle() && !self.is_window_open() {
                 // Start autoclick, first click is instantaneous
                 self.start_autoclick(true);
             }
@@ -80,7 +135,7 @@ impl RustyAutoClickerApp {
             self.key_pressed_hold = false;
             if self.is_holding() {
                 self.stop_hold();
-            } else if self.is_idle() && !self.hotkey_window_open {
+            } else if self.is_idle() && !self.is_window_open() {
                 self.start_hold();
             }
         }
@@ -98,7 +153,10 @@ impl RustyAutoClickerApp {
         speed_range: (f64, f64),
         mouse_coord: (i32, i32),
     ) -> bool {
-        if !self.is_autoclicking() || !click_due(self.last_click, now, interval) {
+        if !self.is_autoclicking()
+            || now < self.run_start
+            || !click_due(self.last_click, now, interval)
+        {
             return false;
         }
 
@@ -192,6 +250,16 @@ impl eframe::App for RustyAutoClickerApp {
         visuals.panel_fill.to_normalized_gamma_f32()
     }
 
+    /// Called every 30 seconds and on exit.
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        settings::store(storage, &self.settings, &self.setup());
+    }
+
+    /// Nothing in egui's own memory is worth keeping, such as scroll positions.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
+
     /// Runs every pass, including while the window is hidden/minimized, as long as a repaint was requested.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // Print time to between start of old and new frames
@@ -215,15 +283,17 @@ impl eframe::App for RustyAutoClickerApp {
         let click_amount = self.parsed_click_amount();
         let click_coord = self.parsed_click_coord();
 
-        self.handle_hotkey_window_escape(&keys);
+        self.handle_window_escape(&keys);
 
         // Before the toggles, which may move the mouse right away
         self.update_move_origin(frame);
+        self.update_monitors(frame);
 
         // Sample the clock once, before the toggle, and reuse it for the click timing
         let update_now = Instant::now();
         self.handle_autoclick_toggle(&keys);
         self.handle_hold_toggle(&keys);
+        self.stop_in_corner(mouse.coords, click_coord);
 
         // At most one of these runs per pass (mutually exclusive)
         if !self.dispatch_click(
@@ -340,8 +410,10 @@ impl eframe::App for RustyAutoClickerApp {
                 ui.separator();
                 self.show_click_position(ui, &ctx);
                 ui.separator();
-                self.show_infos(ui, &self.mouse, self.keys_pressed.as_deref().unwrap_or(&[]));
-                ui.separator();
+                if self.settings.show_info {
+                    self.show_infos(ui, &self.mouse, self.keys_pressed.as_deref().unwrap_or(&[]));
+                    ui.separator();
+                }
                 self.show_autoclicker(ui);
             });
         }
@@ -349,6 +421,10 @@ impl eframe::App for RustyAutoClickerApp {
         // Hotkeys window
         if self.hotkey_window_open {
             self.show_hotkeys_window(&ctx);
+        }
+
+        if self.options_window_open {
+            self.show_options_window(&ctx);
         }
     }
 }

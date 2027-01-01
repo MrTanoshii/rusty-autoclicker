@@ -16,6 +16,7 @@ eframe = { version = "0.38.1", default-features = false, features = [
     "clipboard",
     "default_fonts",
     "links",
+    "persistence",
     "wgpu",
     "wayland",
     "x11",
@@ -23,7 +24,8 @@ eframe = { version = "0.38.1", default-features = false, features = [
 image = { version = "0.25.10", default-features = false, features = ["ico"] }
 native-dialog = "0.9.7"
 rand = "0.10.5"
-rdev = "0.5.3"
+rdev = { version = "0.5.3", features = ["serialize"] }
+serde = { version = "1.0.230", features = ["derive"] }
 
 [build-dependencies]
 winresource = "0.1.34"

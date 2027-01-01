@@ -9,12 +9,13 @@ mod app;
 mod defines;
 mod gui;
 mod humanlike;
+mod settings;
 mod types;
 mod utils;
 
 use crate::{
     app::RustyAutoClickerApp,
-    defines::{APP_NAME, WINDOW_HEIGHT, WINDOW_WIDTH},
+    defines::{APP_ID, APP_NAME, WINDOW_HEIGHT, WINDOW_WIDTH},
     utils::{load_icon, release_pressed},
 };
 
@@ -40,11 +41,12 @@ fn main() {
         wgpu_options: WgpuConfiguration::default()
             .with_surface_config(SurfaceConfig::HIGH_THROUGHPUT),
         viewport: ViewportBuilder::default()
-            .with_always_on_top()
+            .with_app_id(APP_ID)
             .with_decorations(true)
             .with_inner_size(egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT))
             .with_resizable(true)
             .with_icon(load_icon()),
+        persist_window: false, // see the header of `settings.rs`
         ..Default::default()
     };
 
