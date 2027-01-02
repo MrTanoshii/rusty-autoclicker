@@ -10,7 +10,7 @@ impl RustyAutoClickerApp {
                     if ui.button("⌨ Hotkeys").clicked() {
                         self.hotkey_window_open = true;
                     }
-                    if ui.button("Options").clicked() {
+                    if ui.button("⚙ Options").clicked() {
                         self.options_window_open = true;
                         self.confirming_reset = false;
                     }

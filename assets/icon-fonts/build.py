@@ -20,8 +20,8 @@ FONTS = [
         "file": "icons-devices.ttf",
         "name": "Rusty AutoClicker Devices",
         "source": "emoji-icon-font.ttf",
-        "icons": [0x1F5B1, 0x2328, 0x1F5A5],  # mouse, keyboard, computer
-        "credit": "Three icons from emoji-icon-font 1.1 by John Slegers, "
+        "icons": [0x1F5B1, 0x2328, 0x1F5A5, 0x2699],  # mouse, keyboard, computer, gear
+        "credit": "Four icons from emoji-icon-font 1.1 by John Slegers, "
         "https://github.com/jslegers/emoji-icon-font",
         "license": "LICENSE-MIT.txt",
         "license_url": "https://opensource.org/license/mit",

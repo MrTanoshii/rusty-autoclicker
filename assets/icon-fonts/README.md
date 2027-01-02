@@ -7,6 +7,7 @@ The icons in the app's labels, so that no library or operating system decides ho
 | 🖱 mouse | U+1F5B1 | `icons-devices.ttf` | [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) 1.1 |
 | ⌨ keyboard | U+2328 | `icons-devices.ttf` | emoji-icon-font 1.1 |
 | 🖥 computer | U+1F5A5 | `icons-devices.ttf` | emoji-icon-font 1.1 |
+| ⚙ gear | U+2699 | `icons-devices.ttf` | emoji-icon-font 1.1 |
 | 😆 face | U+1F606 | `icons-symbols.ttf` | [Noto Emoji](https://github.com/googlefonts/noto-emoji) 1.05 |
 | ⚠ warning sign, in egui's debug build label | U+26A0 | `icons-symbols.ttf` | Noto Emoji 1.05 |
 
