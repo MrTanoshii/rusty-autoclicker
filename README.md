@@ -197,4 +197,4 @@ Please follow the [CONTRIBUTING.md](CONTRIBUTING.md) guide.
 
 The Humanlike Mode mouse movement is based on the `human()` formula from [I spent 4 days trying to fake a human mouse](https://sylvestre.dev/blog/human-mouse-movement) by Sylvestre Graziani.
 
-The mouse, keyboard and computer icons come from [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) by John Slegers (MIT License). The face and warning icons come from [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (SIL Open Font License 1.1). Both licence texts are in [assets/icon-fonts](assets/icon-fonts/README.md).
+The mouse, keyboard, computer and gear icons come from [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) by John Slegers (MIT License). The face and warning icons come from [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (SIL Open Font License 1.1). Both licence texts are in [assets/icon-fonts](assets/icon-fonts/README.md).
