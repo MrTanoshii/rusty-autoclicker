@@ -38,12 +38,16 @@ pub fn row(ui: &mut Ui, name: &str, enabled: bool, controls: impl FnOnce(&mut Ui
         // How wide the controls are is only known once they are drawn, so use the last width
         let width_id = ui.scope_id().with(name);
         let last_width: Option<f32> = ui.data(|data| data.get_temp(width_id));
-        ui.add_space((ui.available_width() - last_width.unwrap_or_default()).max(0.0));
+        if let Some(width) = last_width {
+            ui.add_space((ui.available_width() - width).max(0.0));
+        }
         let drawn = ui.add_enabled_ui(enabled, |ui| ui.horizontal(controls));
         let width = drawn.response.rect.width();
         if last_width != Some(width) {
             ui.data_mut(|data| data.insert_temp(width_id, width));
-            ui.ctx().request_repaint();
+            // Draw again right away. The first time, the controls have the whole line: with less, a
+            // text field would shrink, and that would then be its width
+            ui.ctx().request_discard("the width of a line changed");
         }
     });
     ui.add(egui::Separator::default().spacing(ROW_GAP));
@@ -56,10 +60,10 @@ fn number(ui: &mut Ui, text: &mut String, width: f32) -> Response {
 }
 
 /// A number with its unit behind it, which is also its name for screen readers.
-fn number_in(ui: &mut Ui, text: &mut String, width: f32, unit: &str) {
+fn number_in(ui: &mut Ui, text: &mut String, width: f32, unit: &str) -> Response {
     let field = number(ui, text, width);
     let unit = ui.label(unit);
-    field.labelled_by(unit.id);
+    field.labelled_by(unit.id)
 }
 
 impl RustyAutoClickerApp {
@@ -92,6 +96,21 @@ mod tests {
 
     use super::*;
     use crate::defines::{WINDOW_HEIGHT, WINDOW_WIDTH};
+
+    #[test]
+    fn a_field_at_the_end_of_a_line_keeps_its_width() {
+        let ctx = egui::Context::default();
+        let (mut text, mut width) = ("5000".to_owned(), 0.0);
+        for _ in 0..3 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                row(ui, "Name", true, |ui| {
+                    width = number(ui, &mut text, 64.0).rect.width();
+                });
+            });
+            output.textures_delta.clear(); // or egui complains that it wasn't drawn
+        }
+        assert!(width >= 64.0, "only {width} wide");
+    }
 
     #[test]
     fn tab_moves_in_reading_order() {
