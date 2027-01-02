@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     defines::*,
-    keys::key_from_keycode,
+    keys::{can_press, key_from_keycode},
     types::{AppMode, ClickButton, ClickPosition, ClickType},
 };
 
@@ -120,11 +120,11 @@ impl Setup {
             taken.extend(*key);
         }
 
-        let is_free = |key: &Key| {
-            !taken[1..]
-                .iter()
-                .any(|h| key_from_keycode(*h) == Some(*key))
+        let is_hotkey = |key| {
+            let mut hotkeys = taken[1..].iter();
+            hotkeys.any(|hotkey| key_from_keycode(*hotkey) == Some(key))
         };
+        let is_free = |key: &Key| can_press(*key) && !is_hotkey(*key);
         if !is_free(&self.click_key) {
             let mut others = [Key::Space, Key::Return, Key::KeyA, Key::KeyB].into_iter();
             self.click_key = others.find(is_free).unwrap_or(Key::Space);

@@ -44,6 +44,8 @@ pub struct RustyAutoClickerApp {
     pub key_hold: Keycode,
     /// The key that was just refused, as it already has another use
     pub refused_key: Option<Keycode>,
+    /// The keys that clicked the button which waits for one, until they are released
+    pub clicked_with: Vec<egui::Key>,
 
     // Interaction state (mutually exclusive)
     pub mode: InteractionMode,
@@ -98,6 +100,7 @@ impl RustyAutoClickerApp {
             key_set_coord: setup.key_set_coord.unwrap_or(HOTKEY_SET_COORD),
             key_hold: setup.key_hold.unwrap_or(HOTKEY_HOLD),
             refused_key: None,
+            clicked_with: Vec::new(),
 
             // Interaction state
             mode: InteractionMode::Idle,
@@ -154,6 +157,11 @@ impl RustyAutoClickerApp {
 
     /// The values to save, as they are now.
     pub fn setup(&self) -> Setup {
+        // Not where the mouse happens to be during "Set"
+        let (click_x_str, click_y_str) = match self.mode {
+            InteractionMode::SettingCoord => self.coords_before.clone(),
+            _ => (self.click_x_str.clone(), self.click_y_str.clone()),
+        };
         Setup {
             hr_str: self.hr_str.clone(),
             min_str: self.min_str.clone(),
@@ -161,8 +169,8 @@ impl RustyAutoClickerApp {
             ms_str: self.ms_str.clone(),
             hold_str: self.hold_str.clone(),
             click_amount_str: self.click_amount_str.clone(),
-            click_x_str: self.click_x_str.clone(),
-            click_y_str: self.click_y_str.clone(),
+            click_x_str,
+            click_y_str,
             app_mode: self.app_mode,
             click_btn: self.click_btn,
             click_key: self.click_key,
@@ -299,6 +307,15 @@ impl RustyAutoClickerApp {
         self.refused_key = None;
     }
 
+    /// Wait for a key after a click on a button, which may itself have been clicked with a key.
+    pub fn ask_for_key(&mut self, ui: &egui::Ui, mode: InteractionMode) {
+        self.wait_for_key(mode);
+        self.clicked_with = ui.input(|input| {
+            let keys = [egui::Key::Enter, egui::Key::Space].into_iter();
+            keys.filter(|key| input.key_down(*key)).collect()
+        });
+    }
+
     /// Sanitize all numeric input strings in place: the time, amount, and
     /// delay fields accept digits only; the X/Y coordinate fields accept a
     /// signed integer.
@@ -372,9 +389,8 @@ impl RustyAutoClickerApp {
     pub fn follow_cursor(&mut self, ctx: &egui::Context) {
         let offset = egui::Vec2 { x: 15f32, y: 15f32 };
         let (click_x, click_y) = self.parsed_click_coord();
-        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(
-            egui::pos2(click_x as f32, click_y as f32) + offset,
-        ));
+        let mouse = egui::pos2(click_x as f32, click_y as f32) / mouse_unit(ctx);
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(mouse + offset));
     }
 
     /// Exit the coordinate setting mode
@@ -443,6 +459,16 @@ impl RustyAutoClickerApp {
     pub fn set_click_key(&mut self, key: Key) {
         self.click_key = key;
         self.click_btn = ClickButton::Key(key);
+    }
+}
+
+/// How many units of the mouse position make one of the window's: macOS gives it in points, the
+/// others in pixels.
+pub fn mouse_unit(ctx: &egui::Context) -> f32 {
+    if cfg!(target_os = "macos") {
+        1.0
+    } else {
+        ctx.pixels_per_point()
     }
 }
 

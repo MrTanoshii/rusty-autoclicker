@@ -38,7 +38,7 @@ impl RustyAutoClickerApp {
                             if waiting {
                                 self.mode = InteractionMode::Idle;
                             } else {
-                                self.wait_for_key(InteractionMode::SettingHotkey(hotkey));
+                                self.ask_for_key(ui, InteractionMode::SettingHotkey(hotkey));
                             }
                             // Or Space and Enter would click it again instead of being the new key
                             button.surrender_focus();

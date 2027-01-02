@@ -40,5 +40,5 @@ SCREENSHOT_DIR=<folder> cargo test take_screenshots -- --ignored
 
 - The window itself: title bar, icon, staying on top, position, and how it behaves. Ask the user to look, or for the pair. Don't ask for macOS permissions to capture it: the user declined them.
 - Open lists and hover texts, unless an entry is added that opens them.
-- "Middle" on the "Click Button" line on macOS: it isn't offered there.
+- "Middle" on the "Click Button" line on macOS: it isn't offered there. Neither are keys that `rdev` can't press there.
 - The graphics error dialog: it needs a computer whose graphics fail to start.

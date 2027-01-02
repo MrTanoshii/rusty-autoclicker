@@ -4,7 +4,7 @@ use rdev::{Button, Key};
 use super::{number, number_in, row};
 use crate::{
     RustyAutoClickerApp,
-    keys::{KEYS, key_name},
+    keys::{KEYS, can_press, key_from_keycode, key_name},
     types::{ClickButton, ClickPosition, ClickType, Hotkey, InteractionMode},
 };
 
@@ -91,7 +91,10 @@ impl RustyAutoClickerApp {
         let selected = matches!(self.click_btn, ClickButton::Key(_));
         let text = if waiting {
             match self.refused_key {
-                Some(key) => format!("⌨ {key} is a hotkey"),
+                Some(key) => match key_from_keycode(key) {
+                    Some(key) if can_press(key) => format!("⌨ {} is a hotkey", key_name(key)),
+                    _ => format!("⌨ can't press {key}"),
+                },
                 None => "⌨ press a key".to_owned(),
             }
         } else {
@@ -106,7 +109,7 @@ impl RustyAutoClickerApp {
             if waiting {
                 self.mode = InteractionMode::Idle;
             } else {
-                self.wait_for_key(InteractionMode::SettingClickKey);
+                self.ask_for_key(ui, InteractionMode::SettingClickKey);
             }
             // Or Space and Enter would click this button again instead of being the new key
             button.surrender_focus();
@@ -123,7 +126,7 @@ impl RustyAutoClickerApp {
             egui::ScrollArea::vertical()
                 .max_height(180.0)
                 .show(ui, |ui| {
-                    for key in KEYS {
+                    for key in KEYS.into_iter().filter(|key| can_press(*key)) {
                         let hotkey = self.hotkey_on(key);
                         ui.add_enabled_ui(hotkey.is_none(), |ui| {
                             let is_current = key == self.click_key;

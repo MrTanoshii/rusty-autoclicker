@@ -163,6 +163,46 @@ pub const fn key_from_keycode(keycode: Keycode) -> Option<Key> {
     })
 }
 
+/// Whether `rdev` can press this key on this system. It only prints an error if it can't.
+pub const fn can_press(key: Key) -> bool {
+    if cfg!(target_os = "macos") {
+        !matches!(
+            key,
+            Key::Delete
+                | Key::End
+                | Key::Home
+                | Key::PageDown
+                | Key::PageUp
+                | Key::PrintScreen
+                | Key::ScrollLock
+                | Key::Pause
+                | Key::NumLock
+                | Key::IntlBackslash
+                | Key::Insert
+                | Key::KpReturn
+                | Key::KpMinus
+                | Key::KpPlus
+                | Key::KpMultiply
+                | Key::KpDivide
+                | Key::Kp0
+                | Key::Kp1
+                | Key::Kp2
+                | Key::Kp3
+                | Key::Kp4
+                | Key::Kp5
+                | Key::Kp6
+                | Key::Kp7
+                | Key::Kp8
+                | Key::Kp9
+                | Key::KpDelete
+        )
+    } else if cfg!(target_os = "windows") {
+        !matches!(key, Key::MetaRight | Key::KpReturn | Key::Function)
+    } else {
+        !matches!(key, Key::MetaRight | Key::Function)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

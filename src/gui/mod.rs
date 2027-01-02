@@ -5,9 +5,10 @@ use eframe::egui;
 
 use crate::{
     RustyAutoClickerApp,
+    app::mouse_unit,
     defines::MONITORS_REFRESH_MS,
     engine::{Access, Press},
-    keys::key_from_keycode,
+    keys::{can_press, key_from_keycode},
     settings,
     types::InteractionMode,
     utils::{MonitorArea, desktop_origin, set_move_origin},
@@ -23,7 +24,16 @@ impl RustyAutoClickerApp {
     /// window. A window that isn't drawn gets no news of the mouse, and isn't under it.
     fn check_mouse_left(&mut self, ctx: &egui::Context) {
         let was_drawn = std::mem::take(&mut self.is_drawn);
-        let is_on_window = was_drawn && ctx.input(|input| input.pointer.has_pointer());
+        let (x, y) = self.status.mouse.coords;
+        let mouse = egui::pos2(x as f32, y as f32) / mouse_unit(ctx);
+        let is_on_window = was_drawn
+            && ctx.input(|input| {
+                // The pointer also leaves when it goes to the title bar, with its close button
+                let window = input.viewport();
+                let is_in = |area: Option<egui::Rect>| area.is_some_and(|a| a.contains(mouse));
+                let is_on_title_bar = is_in(window.outer_rect) && !is_in(window.inner_rect);
+                input.pointer.has_pointer() || is_on_title_bar
+            });
         if self.status.waits_for_leave && !is_on_window {
             self.engine.mouse_has_left();
         }
@@ -101,6 +111,14 @@ impl RustyAutoClickerApp {
     /// Take the key that was pressed for whatever waits for one. Escape cancels. A key that already
     /// has another use is refused, and so is one that `rdev` can't press.
     fn capture_key(&mut self, keycode: Keycode) {
+        let clicked_with = match keycode {
+            Keycode::Enter | Keycode::NumpadEnter => Some(egui::Key::Enter),
+            Keycode::Space => Some(egui::Key::Space),
+            _ => None,
+        };
+        if clicked_with.is_some_and(|key| self.clicked_with.contains(&key)) {
+            return;
+        }
         let is_taken = match self.mode {
             _ if keycode == Keycode::Escape => false,
             InteractionMode::SettingHotkey(hotkey) => {
@@ -111,14 +129,14 @@ impl RustyAutoClickerApp {
                 is_taken
             }
             InteractionMode::SettingClickKey => {
-                let Some(key) = key_from_keycode(keycode) else {
-                    return;
-                };
-                let is_taken = self.hotkey_on(key).is_some();
-                if !is_taken {
-                    self.set_click_key(key);
+                let key = key_from_keycode(keycode).filter(|key| can_press(*key));
+                match key.filter(|key| self.hotkey_on(*key).is_none()) {
+                    Some(key) => {
+                        self.set_click_key(key);
+                        false
+                    }
+                    None => true,
                 }
-                is_taken
             }
             _ => return,
         };
@@ -171,6 +189,8 @@ impl eframe::App for RustyAutoClickerApp {
         for press in std::mem::take(&mut self.status.presses) {
             self.handle_press(ctx, press);
         }
+        self.clicked_with
+            .retain(|key| ctx.input(|input| input.key_down(*key)));
         self.update_move_origin(frame);
         self.update_monitors(frame);
         self.check_mouse_left(ctx);
@@ -201,6 +221,11 @@ impl eframe::App for RustyAutoClickerApp {
 
         if matches!(self.mode, InteractionMode::SettingCoord) {
             self.show_coords_bar(ui);
+            // Wayland only lets the engine see what is pressed in X11 windows
+            if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                self.exit_coordinate_setting(&ctx, false);
+                return;
+            }
             Self::follow_cursor(self, &ctx);
         } else {
             // GUI
@@ -319,6 +344,36 @@ mod tests {
             assert_eq!(app.mode, InteractionMode::Idle);
             assert_eq!(coords(&app), ((640.0, 400.0), ClickPosition::Coord));
         }
+    }
+
+    #[test]
+    fn the_key_that_clicked_the_button_is_not_the_answer() {
+        let mut app = app();
+        app.wait_for_key(InteractionMode::SettingHotkey(Hotkey::Hold));
+        app.clicked_with = vec![egui::Key::Enter];
+        app.capture_key(Keycode::Enter);
+        assert_eq!((app.key_hold, app.refused_key), (Keycode::F7, None));
+        app.clicked_with.clear(); // released
+        app.capture_key(Keycode::Enter);
+        assert_eq!(app.key_hold, Keycode::Enter);
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_pressed_is_refused() {
+        let mut app = app();
+        app.wait_for_key(InteractionMode::SettingClickKey);
+        app.capture_key(Keycode::RMeta);
+        let is_refused = app.refused_key == Some(Keycode::RMeta);
+        assert_eq!(is_refused, !can_press(Key::MetaRight));
+    }
+
+    #[test]
+    fn quitting_during_set_keeps_the_old_point() {
+        let mut app = app();
+        app.set_click_coord((7, 8));
+        app.enter_coordinate_setting(&egui::Context::default());
+        app.click_x_str = "640".to_owned(); // it follows the mouse
+        assert_eq!(app.setup().click_x_str, "7");
     }
 
     #[test]
