@@ -1,3 +1,10 @@
+//! The window: tells the engine what to do, and draws what it is doing.
+//!
+//! # Design decisions
+//!
+//! - It stays on eframe. Rejected: a move to Slint, which would mean rewriting the window, and
+//!   wouldn't by itself have fixed the slow clicks in the background. `src/engine.rs` does.
+
 use std::time::{Duration, Instant};
 
 use device_query::Keycode;

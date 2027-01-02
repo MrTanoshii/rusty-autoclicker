@@ -1,13 +1,21 @@
 //! The widgets of the main screen.
 //!
+//! The app is set up once and then driven by hotkey from another window, usually a game. So this
+//! one is a setup sheet before a run, and shows at a glance how far along it is during one.
+//!
 //! # Design decisions
 //!
+//! - It continues the original screen: its wording, icons, monospace font, and START and HOLD as a
+//!   pair. Rejected: a status header with segmented controls, which had no workflow behind it, and
+//!   two rows with dropdowns, which hid the settings.
 //! - One setting per line, with its name on the left and its controls on the right, in the order
 //!   of a run: what to click, when, where. Everything that affects a run is here and not in a
 //!   menu, and lines never come and go: what doesn't apply is disabled.
 //! - The controls of a line are laid out from left to right and then pushed to the right, rather
 //!   than laid out from the right: Tab moves in the order they are added.
 //! - The big buttons also show what is going on, as the window is mostly looked at from another one.
+//! - The key to press is chosen by pressing it. A right-click still opens the full list, which also
+//!   has the keys that `device_query` can't read, such as PrintScreen and Pause.
 
 use eframe::egui::{self, Align, Layout, Response, Ui, vec2};
 
