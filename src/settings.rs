@@ -65,8 +65,6 @@ pub struct Setup {
     pub click_amount_str: String,
     pub click_x_str: String,
     pub click_y_str: String,
-    pub speed_min_str: String,
-    pub speed_max_str: String,
     pub app_mode: AppMode,
     pub click_btn: ClickButton,
     pub click_type: ClickType,
@@ -89,8 +87,6 @@ impl Default for Setup {
             click_amount_str: DEFAULT_CLICK_AMOUNT_STR.to_owned(),
             click_x_str: DEFAULT_CLICK_X_STR.to_owned(),
             click_y_str: DEFAULT_CLICK_Y_STR.to_owned(),
-            speed_min_str: MOUSE_GLIDE_SPEED_MIN_PX_S.to_string(),
-            speed_max_str: MOUSE_GLIDE_SPEED_MAX_PX_S.to_string(),
             app_mode: AppMode::Bot,
             click_btn: ClickButton::Mouse(Button::Left),
             click_type: ClickType::Single,
@@ -233,6 +229,18 @@ mod tests {
         let (_, loaded) = load(&storage);
         assert_eq!(loaded.key_autoclick, HOTKEY_AUTOCLICK);
         assert_eq!(loaded.key_hold, setup.key_hold);
+    }
+
+    #[test]
+    fn a_value_that_no_longer_exists_is_ignored() {
+        let mut storage = MemoryStorage::default();
+        storage.set_string(
+            KEY_SETUP,
+            "(ms_str:\"250\",speed_min_str:\"100\")".to_owned(),
+        );
+
+        let (_, setup) = load(&storage);
+        assert_eq!(setup.ms_str, "250");
     }
 
     #[test]

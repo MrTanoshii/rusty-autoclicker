@@ -152,7 +152,6 @@ impl RustyAutoClickerApp {
         interval: u64,
         click_amount: u64,
         click_coord: (f64, f64),
-        speed_range: (f64, f64),
         mouse_coord: (i32, i32),
     ) -> bool {
         if !self.is_autoclicking()
@@ -181,7 +180,6 @@ impl RustyAutoClickerApp {
                 click_type: self.click_type,
             },
             mouse_coord,
-            speed_range,
             interval,
             self.rng_thread.clone(),
         );
@@ -281,7 +279,6 @@ impl eframe::App for RustyAutoClickerApp {
         // Sanitize the numeric input strings, then parse the values needed this pass
         self.sanitize_inputs();
         let interval = self.parsed_interval_ms();
-        let speed_range = self.parsed_speed_range();
         let click_amount = self.parsed_click_amount();
         let click_coord = self.parsed_click_coord();
 
@@ -303,7 +300,6 @@ impl eframe::App for RustyAutoClickerApp {
             interval,
             click_amount,
             click_coord,
-            speed_range,
             mouse.coords,
         ) {
             if matches!(self.mode, InteractionMode::SettingAutoclickKey)
@@ -401,8 +397,6 @@ impl eframe::App for RustyAutoClickerApp {
             egui::CentralPanel::default().show(ui, |ui| {
                 // The central panel the region left after adding TopPanel's and SidePanel's
                 self.show_click_interval(ui);
-                ui.separator();
-                self.show_movement_speed(ui);
                 ui.separator();
                 self.show_buttons(ui);
                 ui.separator();

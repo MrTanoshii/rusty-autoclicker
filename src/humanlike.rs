@@ -3,6 +3,11 @@
 //!
 //! The movement model follows
 //! <https://sylvestre.dev/blog/human-mouse-movement>.
+//!
+//! # Design decisions
+//!
+//! - Fitts's law alone sets how long a glide takes, with no speed setting. People move faster over
+//!   longer distances, and a speed range either changes nothing or overrides that.
 
 use std::{
     f64::consts::{PI, TAU},
@@ -44,26 +49,12 @@ fn min_jerk(t: f64) -> f64 {
 /// Random duration of a glide of `distance` px.
 ///
 /// Fitts's law sets the typical time, so short moves are slower on average
-/// than long ones. The resulting average speed always stays within
-/// `speed_range` (min, max) in px/s.
-pub fn glide_duration(distance: f64, speed_range: (f64, f64), rng: &mut impl RngExt) -> Duration {
-    let (min, max) = speed_range;
+/// than long ones.
+pub fn glide_duration(distance: f64, rng: &mut impl RngExt) -> Duration {
     let typical_ms = MOUSE_FITTS_BASE_MS
         + MOUSE_FITTS_PER_BIT_MS * (distance / MOUSE_FITTS_TARGET_PX + 1.0).log2();
     let spread = gauss(0.0, MOUSE_GLIDE_TIME_SPREAD, rng);
-    let speed = distance / (typical_ms * spread.exp() / 1000.0);
-
-    // Out of range: spread inward from the bound that was crossed, as a plain
-    // clamp would give every glide the exact same speed
-    let inward = spread.abs().exp();
-    let speed = if speed < min {
-        (min * inward).min(max)
-    } else if speed > max {
-        (max / inward).max(min)
-    } else {
-        speed
-    };
-    Duration::from_secs_f64(distance / speed)
+    Duration::from_secs_f64(typical_ms * spread.exp() / 1000.0)
 }
 
 /// Generate a humanlike path from `start` to `target`, lasting `duration`.
@@ -167,8 +158,6 @@ mod tests {
 
     use super::*;
 
-    const ANY_SPEED: (f64, f64) = (1.0, 99_999.0);
-
     fn median(mut values: Vec<f64>) -> f64 {
         values.sort_by(f64::total_cmp);
         values[values.len() / 2]
@@ -260,7 +249,7 @@ mod tests {
         let mut typical = |distance| {
             median(
                 (0..2_000)
-                    .map(|_| glide_duration(distance, ANY_SPEED, &mut rng).as_secs_f64() * 1000.0)
+                    .map(|_| glide_duration(distance, &mut rng).as_secs_f64() * 1000.0)
                     .collect(),
             )
         };
@@ -271,24 +260,15 @@ mod tests {
     }
 
     #[test]
-    fn glide_duration_varies_within_the_speed_range() {
+    fn glide_duration_varies_between_glides() {
         let mut rng = StdRng::seed_from_u64(6);
-        // Too fast, too slow, single-speed, and matching Fitts's law
-        for (min, max) in [
-            (3000.0, 5000.0),
-            (10.0, 50.0),
-            (800.0, 800.0),
-            (100.0, 4000.0),
-        ] {
-            let speeds: Vec<f64> = (0..500)
-                .map(|_| 500.0 / glide_duration(500.0, (min, max), &mut rng).as_secs_f64())
-                .collect();
-            assert!(speeds.iter().all(|s| (min - 0.1..=max + 0.1).contains(s)));
-            if min < max {
-                let first = speeds[0];
-                assert!(speeds.iter().any(|s| (s - first).abs() > 1.0));
-            }
-        }
+        let logs: Vec<f64> = (0..2_000)
+            .map(|_| glide_duration(500.0, &mut rng).as_secs_f64().ln())
+            .collect();
+        let mean = logs.iter().sum::<f64>() / logs.len() as f64;
+        let variance = logs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / logs.len() as f64;
+        let spread = variance.sqrt();
+        assert!((spread - MOUSE_GLIDE_TIME_SPREAD).abs() < 0.02, "{spread}");
     }
 
     #[test]

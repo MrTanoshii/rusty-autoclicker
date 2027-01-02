@@ -26,8 +26,6 @@ pub struct RustyAutoClickerApp {
     pub click_amount_str: String,
     pub click_x_str: String,
     pub click_y_str: String,
-    pub speed_min_str: String,
-    pub speed_max_str: String,
 
     // Options
     pub settings: Settings,
@@ -97,8 +95,6 @@ impl RustyAutoClickerApp {
             click_amount_str: setup.click_amount_str,
             click_x_str: setup.click_x_str,
             click_y_str: setup.click_y_str,
-            speed_min_str: setup.speed_min_str,
-            speed_max_str: setup.speed_max_str,
 
             // Options
             settings,
@@ -193,8 +189,6 @@ impl RustyAutoClickerApp {
             click_amount_str: self.click_amount_str.clone(),
             click_x_str: self.click_x_str.clone(),
             click_y_str: self.click_y_str.clone(),
-            speed_min_str: self.speed_min_str.clone(),
-            speed_max_str: self.speed_max_str.clone(),
             app_mode: self.app_mode,
             click_btn: self.click_btn,
             click_type: self.click_type,
@@ -215,8 +209,6 @@ impl RustyAutoClickerApp {
         self.click_amount_str = setup.click_amount_str;
         self.click_x_str = setup.click_x_str;
         self.click_y_str = setup.click_y_str;
-        self.speed_min_str = setup.speed_min_str;
-        self.speed_max_str = setup.speed_max_str;
         self.app_mode = setup.app_mode;
         self.click_btn = setup.click_btn;
         self.click_type = setup.click_type;
@@ -301,7 +293,7 @@ impl RustyAutoClickerApp {
     }
 
     /// Sanitize all numeric input strings in place: the time, amount, and
-    /// speed fields accept digits only; the X/Y coordinate fields accept a
+    /// delay fields accept digits only; the X/Y coordinate fields accept a
     /// signed integer.
     pub fn sanitize_inputs(&mut self) {
         sanitize_string(&mut self.hr_str, INPUT_LEN_TIME);
@@ -311,8 +303,6 @@ impl RustyAutoClickerApp {
         sanitize_string(&mut self.click_amount_str, INPUT_LEN_TIME);
         sanitize_i64_string(&mut self.click_x_str, INPUT_LEN_COORD);
         sanitize_i64_string(&mut self.click_y_str, INPUT_LEN_COORD);
-        sanitize_string(&mut self.speed_min_str, INPUT_LEN_TIME);
-        sanitize_string(&mut self.speed_max_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.settings.start_delay_str, INPUT_LEN_DELAY);
     }
 
@@ -324,24 +314,6 @@ impl RustyAutoClickerApp {
             self.sec_str.parse().unwrap_or_default(),
             self.ms_str.parse().unwrap_or_default(),
         )
-    }
-
-    /// Humanlike glide speed range in px/s, parsed from the speed fields.
-    /// Empty input falls back to the defaults; the minimum is kept at least
-    /// 1 px/s and the maximum at least the minimum, so the range is never
-    /// empty or zero.
-    pub fn parsed_speed_range(&self) -> (f64, f64) {
-        let min = self
-            .speed_min_str
-            .parse()
-            .unwrap_or(MOUSE_GLIDE_SPEED_MIN_PX_S)
-            .max(1.0);
-        let max = self
-            .speed_max_str
-            .parse()
-            .unwrap_or(MOUSE_GLIDE_SPEED_MAX_PX_S)
-            .max(min);
-        (min, max)
     }
 
     /// Number of clicks to perform; `0` means "click forever".
@@ -432,7 +404,6 @@ impl RustyAutoClickerApp {
                 self.app_mode,
                 self.parsed_click_coord(),
                 self.mouse.coords,
-                self.parsed_speed_range(),
                 &mut self.rng_thread,
             );
         }

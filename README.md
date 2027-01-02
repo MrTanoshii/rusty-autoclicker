@@ -52,7 +52,6 @@ Features that currently are or will be implemented.
   - [x] Randomizing time between clicks
   - [x] Randomizing click duration (how long the button stays pressed)
   - [ ] Random mouse movement between clicks (if click interval permits)
-  - [x] Setting for min/max move speed
 - [x] Mouse & Preset Coordinates Mode
 - [x] Infinite & fixed click amount
 - [x] Left/Middle/Right mouse clicks

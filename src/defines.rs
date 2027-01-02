@@ -25,7 +25,7 @@ pub const ICON_FONTS: [(&str, &[u8], f32); 2] = [
 
 // dimensions of main window
 pub const WINDOW_WIDTH: f32 = 550.0;
-pub const WINDOW_HEIGHT: f32 = 341.0;
+pub const WINDOW_HEIGHT: f32 = 311.0;
 
 // pause between the two clicks of a double click
 pub const DURATION_DOUBLE_CLICK_MIN: u64 = 30;
@@ -44,8 +44,6 @@ pub const MOUSE_FITTS_BASE_MS: f64 = 309.0; // Fitts's law, fitted on recorded h
 pub const MOUSE_FITTS_PER_BIT_MS: f64 = 112.0;
 pub const MOUSE_FITTS_TARGET_PX: f64 = 40.0; // assumed width of the clicked target
 pub const MOUSE_GLIDE_TIME_SPREAD: f64 = 0.25; // log-normal spread
-pub const MOUSE_GLIDE_SPEED_MIN_PX_S: f64 = 100.0; // default limits of the average speed
-pub const MOUSE_GLIDE_SPEED_MAX_PX_S: f64 = 4000.0;
 
 // humanlike mouse glide: path (AIM, BOW: fraction of distance)
 pub const MOUSE_GLIDE_AIM_ALONG_MEAN: f64 = 0.95; // the first movement tends to land short

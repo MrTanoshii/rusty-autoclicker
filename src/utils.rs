@@ -181,7 +181,7 @@ fn send(event_type: &EventType) {
     }
 
     // Let the OS catchup (at least MacOS); mouse moves are exempt, as the
-    // extra delay would cap the humanlike glide speed
+    // extra delay would slow the humanlike glide down
     if env::consts::OS == "macos" && !matches!(event_type, EventType::MouseMove { .. }) {
         thread::sleep(Duration::from_millis(20u64));
     }
@@ -195,16 +195,10 @@ fn send(event_type: &EventType) {
 ///
 /// * `click_coord` - The click coordinates
 /// * `start_coords` - The starting mouse coordinates
-/// * `speed_range` - The (min, max) average glide speed in px/s
 /// * `rng_thread` - The random number generator
-fn move_to(
-    click_coord: (f64, f64),
-    start_coords: (f64, f64),
-    speed_range: (f64, f64),
-    rng_thread: &mut ThreadRng,
-) {
+fn move_to(click_coord: (f64, f64), start_coords: (f64, f64), rng_thread: &mut ThreadRng) {
     let distance = (click_coord.0 - start_coords.0).hypot(click_coord.1 - start_coords.1);
-    let duration = glide_duration(distance, speed_range, rng_thread);
+    let duration = glide_duration(distance, rng_thread);
     let path = glide_path(start_coords, click_coord, duration, rng_thread);
 
     #[cfg(debug_assertions)]
@@ -233,13 +227,11 @@ fn move_to(
 /// * `app_mode` - The app mode
 /// * `click_coord` - The target coordinates
 /// * `start_coords` - The current mouse coordinates (humanlike start point)
-/// * `speed_range` - The (min, max) average humanlike glide speed in px/s
 /// * `rng_thread` - The random number generator (humanlike glide)
 pub fn move_mouse_to(
     app_mode: AppMode,
     click_coord: (f64, f64),
     start_coords: (i32, i32),
-    speed_range: (f64, f64),
     rng_thread: &mut ThreadRng,
 ) {
     match app_mode {
@@ -251,7 +243,7 @@ pub fn move_mouse_to(
             let start = (start_coords.0.to_f64(), start_coords.1.to_f64());
             // only move if start pos and click pos are not identical
             if click_coord.0 != start.0 || click_coord.1 != start.1 {
-                move_to(click_coord, start, speed_range, rng_thread);
+                move_to(click_coord, start, rng_thread);
             }
         }
     }
@@ -309,14 +301,12 @@ fn click_once(button: ClickButton, hold: Option<Duration>) {
 /// * `app_mode` - The app mode
 /// * `click_info` - The click information
 /// * `mouse_coord` - The mouse coordinates
-/// * `speed_range` - The (min, max) average humanlike glide speed in px/s
 /// * `interval` - The click interval in milliseconds (limits the humanlike hold)
 /// * `rng_thread` - The random number generator thread
 pub fn autoclick(
     app_mode: AppMode,
     click_info: ClickInfo,
     mouse_coord: (i32, i32),
-    speed_range: (f64, f64),
     interval: u64,
     mut rng_thread: ThreadRng,
 ) {
@@ -332,7 +322,6 @@ pub fn autoclick(
                     app_mode,
                     click_info.click_coord,
                     mouse_coord,
-                    speed_range,
                     &mut rng_thread,
                 );
             }
@@ -357,7 +346,6 @@ pub fn autoclick(
                 app_mode,
                 click_info.click_coord,
                 mouse_coord,
-                speed_range,
                 &mut rng_thread,
             );
         }
