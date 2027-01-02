@@ -13,7 +13,7 @@ use crate::{
     defines::{APP_ICON, CORNER_SIZE, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
     engine::{Signals, Stopped},
     humanlike::{click_hold, glide_duration, glide_path},
-    types::{AppMode, ClickButton, ClickInfo, ClickPosition, ClickType},
+    types::{AppMode, ClickButton, ClickInfo, ClickPosition},
 };
 
 /// The button/key that is down right now, for [`release_pressed`]
@@ -293,7 +293,7 @@ fn set_pressed(button: Option<ClickButton>) {
 
 /// Press and release the button/key, optionally keeping it down for `hold`. It is released
 /// early when stopped.
-fn click_once(
+pub fn click_once(
     button: ClickButton,
     hold: Option<Duration>,
     signals: &Signals,
@@ -330,15 +330,6 @@ pub fn autoclick(
 ) -> Result<(), Stopped> {
     // Number of press/release cycles required
     let run_amount = click_info.click_type.run_count();
-
-    // The same in both modes: a set time is meant exactly
-    if click_info.click_type == ClickType::Hold {
-        if click_info.click_position == ClickPosition::Coord {
-            let target = click_info.click_coord;
-            move_mouse_to(app_mode, target, mouse_coord, rng_thread, signals)?;
-        }
-        return click_once(click_info.click_btn, Some(click_info.hold), signals);
-    }
 
     // Autoclick as fast as possible
     if app_mode == AppMode::Bot {

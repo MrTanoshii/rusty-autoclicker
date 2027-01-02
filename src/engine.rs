@@ -18,6 +18,9 @@
 //!   to about 16 ms, while `thread::sleep` is to about 1 ms.
 //! - A hotkey stops when it is pressed, but starts when it is released. Otherwise the first click
 //!   would come while the hotkey is still down.
+//! - What an interval counts from depends on the click type: from click to click, but from the end
+//!   of a timed hold to the next one.
+//! - Wayland is not supported: `device_query` and `rdev` only reach X11 windows there.
 //! - The loop of a run takes the click as a function, so that tests can run it without sending
 //!   real input.
 
@@ -38,12 +41,13 @@ use rdev::Button;
 use crate::{
     defines::{
         CLICK_INTERVAL_MIN_MS, HOTKEY_AUTOCLICK, HOTKEY_HOLD, HOTKEY_SET_COORD, INFO_REFRESH_MS,
-        PRESSES_KEPT, PROGRESS_REFRESH_MS, WAIT_SLICE_MS, WATCH_MS,
+        OWN_CLICK_MS, PRESSES_KEPT, PROGRESS_REFRESH_MS, WAIT_SLICE_MS, WATCH_MS,
     },
     humanlike::vary_interval,
     types::{AppMode, ClickButton, ClickInfo, ClickPosition, ClickType},
     utils::{
-        MonitorArea, autoclick, in_screen_corner, move_mouse_to, press_button, release_pressed,
+        MonitorArea, autoclick, click_once, in_screen_corner, move_mouse_to, press_button,
+        release_pressed,
     },
 };
 
@@ -250,6 +254,7 @@ impl Job {
             let mode = self.orders.app_mode;
             move_mouse_to(mode, click.click_coord, mouse, rng, &self.signals)?;
         }
+        self.signals.check()?;
         press_button(click.click_btn);
         Err(self.signals.sleep_until_stopped())
     }
@@ -291,6 +296,8 @@ struct State {
     /// The job under way, and the thread of the last one
     signals: Option<Arc<Signals>>,
     thread: Option<JoinHandle<()>>,
+    /// When the last job was done sending
+    ended_at: Option<Instant>,
     wants_access: bool,
     is_closing: bool,
 }
@@ -308,6 +315,13 @@ impl Shared {
     fn start(self: &Arc<Self>, activity: Activity, by_mouse: bool) {
         let mut state = self.lock();
         if state.status.activity != Activity::Idle || state.is_closing {
+            return;
+        }
+        // Or it would click once in the corner before the watcher stops it
+        if state.orders.stops_at(state.status.mouse.coords) {
+            return;
+        }
+        if by_mouse && state.may_be_own_click() {
             return;
         }
         let orders = state.orders.clone();
@@ -364,7 +378,13 @@ impl Shared {
                 || {
                     let signals = &job.signals;
                     if click.click_type == ClickType::Hold {
+                        // The same in both modes: a set time is meant exactly
+                        if click.click_position == ClickPosition::Coord {
+                            let target = click.click_coord;
+                            move_mouse_to(app_mode, target, mouse(), &mut rng, signals)?;
+                        }
                         self.report_hold(job, Instant::now() + click.hold);
+                        return click_once(click.click_btn, Some(click.hold), signals);
                     }
                     autoclick(app_mode, click, mouse(), interval_ms, &mut rng, signals)
                 },
@@ -383,6 +403,7 @@ impl Shared {
 
         // Unless it was stopped: then that is done, and the next job may be under way
         let mut state = self.lock();
+        state.ended_at = Some(Instant::now());
         if job.signals.check().is_ok() {
             state.stop();
         }
@@ -510,6 +531,14 @@ impl State {
         self.status.waits_for_leave = false;
     }
 
+    /// Whether a click on our window may be one that we sent: with the mouse over START or HOLD,
+    /// the end of a run or hold would start it again.
+    fn may_be_own_click(&self) -> bool {
+        let is_sending = self.thread.as_ref().is_some_and(|job| !job.is_finished());
+        let own_click = Duration::from_millis(OWN_CLICK_MS);
+        is_sending || self.ended_at.is_some_and(|end| end.elapsed() < own_click)
+    }
+
     /// Handle what has just been pressed, other than the keys that start and stop. Returns whether
     /// the window has to know.
     fn read_presses(&mut self, mouse: &MouseState, keys: &[Keycode]) -> bool {
@@ -578,6 +607,7 @@ impl Engine {
                 status: Status::default(),
                 signals: None,
                 thread: None,
+                ended_at: None,
                 wants_access: true,
                 is_closing: false,
             }),
@@ -706,6 +736,7 @@ mod tests {
             status: Status::default(),
             signals: None,
             thread: None,
+            ended_at: None,
             wants_access: false,
             is_closing: false,
         }
@@ -871,6 +902,16 @@ mod tests {
         state.status.mouse = here.clone();
         state.status.keys = vec![Keycode::Q];
         assert!(!state.read_presses(&here, &[Keycode::Q]));
+    }
+
+    #[test]
+    fn a_click_right_after_a_run_may_be_its_own() {
+        let mut state = state();
+        assert!(!state.may_be_own_click());
+        state.ended_at = Some(Instant::now());
+        assert!(state.may_be_own_click());
+        state.ended_at = Instant::now().checked_sub(Duration::from_millis(OWN_CLICK_MS));
+        assert!(!state.may_be_own_click());
     }
 
     #[test]

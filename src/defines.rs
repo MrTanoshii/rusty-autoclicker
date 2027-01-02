@@ -93,3 +93,4 @@ pub const CLICK_INTERVAL_MIN_MS: u64 = 1; // what an interval of 0 comes to
 pub const INFO_REFRESH_MS: u64 = 50; // how often a moving mouse redraws the window
 pub const PROGRESS_REFRESH_MS: u64 = 100; // how often a run or hold redraws it
 pub const PRESSES_KEPT: usize = 16; // for a window that isn't drawn
+pub const OWN_CLICK_MS: u64 = 300; // how late our window may see the last click of a run
