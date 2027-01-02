@@ -137,6 +137,22 @@ The binary is built on Ubuntu 24.04. If an older system reports a missing `GLIBC
 
 Download `rusty-autoclicker-windows.exe` from the [latest release](https://github.com/MrTanoshii/rusty-autoclicker/releases/latest) and run it. SmartScreen may warn about an unrecognized publisher — choose **More info → Run anyway**.
 
+### If the window doesn't open
+
+On a computer with both a built-in and a separate graphics card, the app uses the built-in one to save power. If the window stays blank or doesn't open, start the app once with the other card:
+
+```shell
+# Linux and macOS, with the name of the file you downloaded
+WGPU_POWER_PREF=high ./rusty-autoclicker-linux
+```
+
+```powershell
+# Windows, in PowerShell
+$env:WGPU_POWER_PREF = "high"; .\rusty-autoclicker-windows.exe
+```
+
+If that helps, turn on **Options → "Use the faster graphics card"** to keep it that way.
+
 ### Check a download
 
 Releases after v2.5.1 record which commit and workflow built each file. With the [GitHub CLI](https://cli.github.com/), check a download with:
