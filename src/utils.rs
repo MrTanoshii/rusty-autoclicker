@@ -65,6 +65,11 @@ pub fn sanitize_string(string: &mut String, max_length: usize) {
 /// * `string` - String to sanitize
 /// * `max_length` - Maximum length of string
 pub fn sanitize_i64_string(string: &mut String, max_length: usize) {
+    // Still being typed: empty, or only the sign so far
+    if matches!(string.as_str(), "" | "-") {
+        return;
+    }
+
     // Remove leading & trailing whitespaces
     // Parse to i64 or return default of 0
     *string = string.trim().parse::<i64>().unwrap_or_default().to_string();
@@ -446,6 +451,15 @@ mod tests {
         let mut s = String::from("  -5 ");
         sanitize_i64_string(&mut s, 7);
         assert_eq!(s, "-5");
+    }
+
+    #[test]
+    fn sanitize_i64_string_lets_a_negative_number_be_typed() {
+        for typed in ["", "-", "-5"] {
+            let mut s = String::from(typed);
+            sanitize_i64_string(&mut s, 7);
+            assert_eq!(s, typed);
+        }
     }
 
     #[test]
