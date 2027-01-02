@@ -39,6 +39,10 @@ pub const CLICK_HOLD_SPREAD: f64 = 0.25; // log-normal spread
 pub const CLICK_HOLD_MIN_MS: f64 = 20.0;
 pub const CLICK_HOLD_MAX_MS: f64 = 250.0;
 
+// humanlike click: how much the time between two clicks varies
+pub const CLICK_INTERVAL_SPREAD: f64 = 0.15; // log-normal spread
+pub const CLICK_INTERVAL_SPREAD_LIMIT: f64 = 0.45; // three spreads: about 0.6 to 1.6 times
+
 // humanlike mouse glide: duration
 pub const MOUSE_FITTS_BASE_MS: f64 = 309.0; // Fitts's law, fitted on recorded human movements
 pub const MOUSE_FITTS_PER_BIT_MS: f64 = 112.0;

@@ -9,6 +9,7 @@ use rand::{prelude::ThreadRng, rng};
 
 use crate::{
     defines::*,
+    humanlike::vary_interval,
     settings::{self, Settings, Setup},
     types::{AppMode, ClickButton, ClickPosition, ClickType, InteractionMode},
     utils::{
@@ -48,6 +49,8 @@ pub struct RustyAutoClickerApp {
     pub frame_start: Instant,
     /// When the run starts, later than START by the start delay
     pub run_start: Instant,
+    /// Milliseconds from the last click to the next one
+    pub next_interval: u64,
     /// Started by a click on our own window: nothing is sent until the mouse has
     /// left it, or the first click would land on the same button and stop it again
     pub waits_for_leave: bool,
@@ -121,6 +124,7 @@ impl RustyAutoClickerApp {
             last_click: None,
             frame_start: Instant::now(),
             run_start: Instant::now(),
+            next_interval: 0,
             waits_for_leave: false,
             is_drawn: false,
 
@@ -416,6 +420,16 @@ impl RustyAutoClickerApp {
         self.run_start = Instant::now() + self.parsed_start_delay();
         self.last_click = by_mouse.then_some(self.run_start);
         self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
+        self.draw_next_interval();
+    }
+
+    /// Decide how long to wait after this click.
+    pub fn draw_next_interval(&mut self) {
+        let interval = self.parsed_interval_ms();
+        self.next_interval = match self.app_mode {
+            AppMode::Bot => interval,
+            AppMode::Humanlike => vary_interval(interval, &mut self.rng_thread),
+        };
     }
 
     /// Press the currently selected button down and hold it.

@@ -180,7 +180,7 @@ impl RustyAutoClickerApp {
         if !self.is_autoclicking()
             || self.waits_for_leave
             || now < self.run_start
-            || !click_due(self.last_click, now, interval)
+            || !click_due(self.last_click, now, self.next_interval)
         {
             return false;
         }
@@ -194,6 +194,7 @@ impl RustyAutoClickerApp {
                 .map(|last_click| now.saturating_duration_since(last_click))
         );
         self.last_click = Some(Instant::now());
+        self.draw_next_interval();
 
         autoclick(
             self.app_mode,

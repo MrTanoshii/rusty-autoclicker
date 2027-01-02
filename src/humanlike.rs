@@ -1,5 +1,6 @@
-//! Pure models of human pointer behavior: how the mouse travels to a target
-//! and how long a click is held. Nothing here sends events.
+//! Pure models of human pointer behavior: how the mouse travels to a target,
+//! how long a click is held, and how the time between clicks varies. Nothing
+//! here sends events.
 //!
 //! The movement model follows
 //! <https://sylvestre.dev/blog/human-mouse-movement>.
@@ -18,10 +19,11 @@ use rand::RngExt;
 
 use crate::defines::{
     CLICK_HOLD_INTERVAL_FRAC, CLICK_HOLD_MAX_MS, CLICK_HOLD_MEDIAN_FLOOR_MS, CLICK_HOLD_MEDIAN_MS,
-    CLICK_HOLD_MIN_MS, CLICK_HOLD_SPREAD, MOUSE_FITTS_BASE_MS, MOUSE_FITTS_PER_BIT_MS,
-    MOUSE_FITTS_TARGET_PX, MOUSE_GLIDE_AIM_ACROSS_SD, MOUSE_GLIDE_AIM_ALONG_MEAN,
-    MOUSE_GLIDE_AIM_ALONG_SD, MOUSE_GLIDE_BOW_SD, MOUSE_GLIDE_NOISE_DECAY, MOUSE_GLIDE_NOISE_SD,
-    MOUSE_GLIDE_REPORT_JITTER_MS, MOUSE_GLIDE_REPORT_MS, MOUSE_GLIDE_TIME_SPREAD,
+    CLICK_HOLD_MIN_MS, CLICK_HOLD_SPREAD, CLICK_INTERVAL_SPREAD, CLICK_INTERVAL_SPREAD_LIMIT,
+    MOUSE_FITTS_BASE_MS, MOUSE_FITTS_PER_BIT_MS, MOUSE_FITTS_TARGET_PX, MOUSE_GLIDE_AIM_ACROSS_SD,
+    MOUSE_GLIDE_AIM_ALONG_MEAN, MOUSE_GLIDE_AIM_ALONG_SD, MOUSE_GLIDE_BOW_SD,
+    MOUSE_GLIDE_NOISE_DECAY, MOUSE_GLIDE_NOISE_SD, MOUSE_GLIDE_REPORT_JITTER_MS,
+    MOUSE_GLIDE_REPORT_MS, MOUSE_GLIDE_TIME_SPREAD,
 };
 
 /// A mouse position and when to send it, relative to the start of the glide.
@@ -152,6 +154,16 @@ pub fn click_hold(interval_ms: u64, clicks: u8, rng: &mut impl RngExt) -> Durati
     Duration::from_secs_f64(hold_ms.clamp(CLICK_HOLD_MIN_MS, CLICK_HOLD_MAX_MS) / 1000.0)
 }
 
+/// Random time until the next click, in milliseconds. It varies around
+/// `interval_ms`, which stays the average.
+pub fn vary_interval(interval_ms: u64, rng: &mut impl RngExt) -> u64 {
+    let spread = gauss(0.0, CLICK_INTERVAL_SPREAD, rng)
+        .clamp(-CLICK_INTERVAL_SPREAD_LIMIT, CLICK_INTERVAL_SPREAD_LIMIT);
+    // A log-normal value is on average larger than its median by this factor
+    let mean = (CLICK_INTERVAL_SPREAD.powi(2) / 2.0).exp();
+    (interval_ms as f64 * spread.exp() / mean).round() as u64
+}
+
 #[cfg(test)]
 mod tests {
     use rand::{SeedableRng, rngs::StdRng};
@@ -181,6 +193,18 @@ mod tests {
         let variance = samples.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / f64::from(n);
         assert!((mean - 5.0).abs() < 0.1, "mean {mean}");
         assert!((variance.sqrt() - 2.0).abs() < 0.1, "variance {variance}");
+    }
+
+    #[test]
+    fn varied_intervals_differ_but_keep_the_average() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let n = 20_000;
+        let samples: Vec<u64> = (0..n).map(|_| vary_interval(1000, &mut rng)).collect();
+        let mean = samples.iter().sum::<u64>() as f64 / f64::from(n);
+        assert!((mean - 1000.0).abs() < 10.0, "mean {mean}");
+        assert!(samples.iter().all(|ms| (600..=1600).contains(ms)));
+        assert!(samples.iter().any(|ms| *ms < 850) && samples.iter().any(|ms| *ms > 1150));
+        assert_eq!(vary_interval(0, &mut rng), 0);
     }
 
     #[test]
