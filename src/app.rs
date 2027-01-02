@@ -27,6 +27,7 @@ pub struct RustyAutoClickerApp {
     pub min_str: String,
     pub sec_str: String,
     pub ms_str: String,
+    pub hold_str: String,
     pub click_amount_str: String,
     pub click_x_str: String,
     pub click_y_str: String,
@@ -82,6 +83,7 @@ impl RustyAutoClickerApp {
             min_str: setup.min_str,
             sec_str: setup.sec_str,
             ms_str: setup.ms_str,
+            hold_str: setup.hold_str,
             click_amount_str: setup.click_amount_str,
             click_x_str: setup.click_x_str,
             click_y_str: setup.click_y_str,
@@ -157,6 +159,7 @@ impl RustyAutoClickerApp {
             min_str: self.min_str.clone(),
             sec_str: self.sec_str.clone(),
             ms_str: self.ms_str.clone(),
+            hold_str: self.hold_str.clone(),
             click_amount_str: self.click_amount_str.clone(),
             click_x_str: self.click_x_str.clone(),
             click_y_str: self.click_y_str.clone(),
@@ -178,6 +181,7 @@ impl RustyAutoClickerApp {
         self.min_str = setup.min_str;
         self.sec_str = setup.sec_str;
         self.ms_str = setup.ms_str;
+        self.hold_str = setup.hold_str;
         self.click_amount_str = setup.click_amount_str;
         self.click_x_str = setup.click_x_str;
         self.click_y_str = setup.click_y_str;
@@ -303,6 +307,7 @@ impl RustyAutoClickerApp {
         sanitize_string(&mut self.min_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.sec_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.ms_str, INPUT_LEN_TIME);
+        sanitize_string(&mut self.hold_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.click_amount_str, INPUT_LEN_TIME);
         sanitize_i64_string(&mut self.click_x_str, INPUT_LEN_COORD);
         sanitize_i64_string(&mut self.click_y_str, INPUT_LEN_COORD);
@@ -322,6 +327,11 @@ impl RustyAutoClickerApp {
     /// Number of clicks to perform; `0` means "click forever".
     pub fn parsed_click_amount(&self) -> u64 {
         self.click_amount_str.parse().unwrap_or_default()
+    }
+
+    /// How long each hold of a run lasts.
+    pub fn parsed_hold(&self) -> Duration {
+        Duration::from_secs(self.hold_str.parse().unwrap_or_default())
     }
 
     /// How long a run waits before it starts.
@@ -408,6 +418,7 @@ impl RustyAutoClickerApp {
                 click_coord: self.parsed_click_coord(),
                 click_position: self.click_position,
                 click_type: self.click_type,
+                hold: self.parsed_hold(),
             },
             interval_ms: self.parsed_interval_ms(),
             amount: self.parsed_click_amount(),

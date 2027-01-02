@@ -29,7 +29,7 @@ use crate::{
     RustyAutoClickerApp,
     defines::{COORDS_BAR_SIZE, WINDOW_HEIGHT, WINDOW_WIDTH},
     engine::{Access, Activity},
-    types::{AppMode, ClickButton, ClickPosition, Hotkey, InteractionMode},
+    types::{AppMode, ClickButton, ClickPosition, ClickType, Hotkey, InteractionMode},
 };
 
 const WINDOW: (f32, f32) = (WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -42,7 +42,7 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 18] = [
+const SCREENS: [Screen; 19] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
         app.status.access = Access::Refused;
@@ -91,6 +91,11 @@ const SCREENS: [Screen; 18] = [
         app.click_amount_str = "50".to_owned();
         app.status.activity = Activity::Running;
         app.status.clicks = 12;
+    }),
+    ("timed-hold", WINDOW, |app| {
+        app.click_type = ClickType::Hold;
+        app.status.activity = Activity::Running;
+        app.status.hold_ends_at = Some(app.status.starts_at + app.parsed_hold());
     }),
     ("start-delay", WINDOW, |app| {
         app.settings.start_delay_str = "5".to_owned();

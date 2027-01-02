@@ -69,6 +69,10 @@ impl RustyAutoClickerApp {
             "waits until mouse leaves".to_owned()
         } else if !until_start.is_zero() {
             format!("starts in {} s", until_start.as_secs_f32().ceil())
+        } else if let Some(ends_at) = self.status.hold_ends_at {
+            let left = ends_at.saturating_duration_since(Instant::now());
+            let left = left.as_secs_f32().ceil();
+            format!("holding {} for {left} s", self.click_btn)
         } else {
             match self.parsed_click_amount() {
                 0 => format!("{} clicks", self.status.clicks),

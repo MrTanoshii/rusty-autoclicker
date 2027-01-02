@@ -33,6 +33,13 @@ impl RustyAutoClickerApp {
         row(ui, "Click Type", free, |ui| {
             ui.selectable_value(&mut self.click_type, ClickType::Single, "Single");
             ui.selectable_value(&mut self.click_type, ClickType::Double, "Double");
+            ui.separator();
+            ui.selectable_value(&mut self.click_type, ClickType::Hold, "Hold")
+                .on_hover_text(
+                    "START holds the button down for this long each time.\n\
+                     The click interval is then the pause between two holds",
+                );
+            number_in(ui, &mut self.hold_str, 36.0, "sec");
         });
         row(ui, "Click Amount (0 = forever)", free, |ui| {
             number(ui, &mut self.click_amount_str, 44.0);

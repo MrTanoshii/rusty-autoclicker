@@ -56,6 +56,7 @@ Features that currently are or will be implemented.
 - [x] Infinite & fixed click amount
 - [x] Left/Middle/Right mouse clicks
 - [x] Single/Double mouse clicks
+- [x] Hold for a set time, once or repeatedly
 - [x] User customizable hotkeys
 - [x] Save the mouse position as the coordinates to click with a hotkey
 - [x] Options

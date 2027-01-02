@@ -71,6 +71,7 @@ pub struct Setup {
     /// The keyboard key on the "Click Button" line, also while a mouse button is selected
     pub click_key: Key,
     pub click_type: ClickType,
+    pub hold_str: String,
     pub click_position: ClickPosition,
     #[serde(with = "key_name")]
     pub key_autoclick: Option<Keycode>,
@@ -94,6 +95,7 @@ impl Default for Setup {
             click_btn: ClickButton::Mouse(Button::Left),
             click_key: Key::Space,
             click_type: ClickType::Single,
+            hold_str: DEFAULT_HOLD_STR.to_owned(),
             click_position: ClickPosition::Mouse,
             key_autoclick: Some(HOTKEY_AUTOCLICK),
             key_set_coord: Some(HOTKEY_SET_COORD),
@@ -207,7 +209,8 @@ mod tests {
             app_mode: AppMode::Humanlike,
             click_btn: ClickButton::Key(Key::KeyQ),
             click_key: Key::KeyQ,
-            click_type: ClickType::Double,
+            click_type: ClickType::Hold,
+            hold_str: "90".to_owned(),
             click_position: ClickPosition::Coord,
             key_autoclick: Some(Keycode::F9),
             key_hold: Some(Keycode::NumpadAdd),

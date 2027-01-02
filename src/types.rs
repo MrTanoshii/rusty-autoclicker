@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, time::Duration};
 
 use rdev::{Button, Key};
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,8 @@ pub struct ClickInfo {
     pub click_coord: (f64, f64),
     pub click_position: ClickPosition,
     pub click_type: ClickType,
+    /// How long [`ClickType::Hold`] keeps the button down
+    pub hold: Duration,
 }
 
 #[derive(PartialEq, Eq, Copy, Clone, Debug, Serialize, Deserialize)]
@@ -59,13 +61,15 @@ pub enum ClickPosition {
 pub enum ClickType {
     Single,
     Double,
+    /// Keep the button down for a set time
+    Hold,
 }
 
 impl ClickType {
     /// Number of press/release cycles performed per autoclick tick.
     pub const fn run_count(self) -> u8 {
         match self {
-            ClickType::Single => 1,
+            ClickType::Single | ClickType::Hold => 1,
             ClickType::Double => 2,
         }
     }
@@ -94,5 +98,6 @@ mod tests {
     fn run_count_matches_click_type() {
         assert_eq!(ClickType::Single.run_count(), 1);
         assert_eq!(ClickType::Double.run_count(), 2);
+        assert_eq!(ClickType::Hold.run_count(), 1);
     }
 }

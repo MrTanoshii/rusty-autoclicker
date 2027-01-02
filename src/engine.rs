@@ -101,6 +101,8 @@ pub struct Status {
     pub clicks: u64,
     /// When the start delay is over
     pub starts_at: Instant,
+    /// When the timed hold under way is over
+    pub hold_ends_at: Option<Instant>,
     /// Started by a click on our own window: nothing is sent until the mouse has left it, or the
     /// first click would land on the same button and stop it again
     pub waits_for_leave: bool,
@@ -120,6 +122,7 @@ impl Default for Status {
             activity: Activity::Idle,
             clicks: 0,
             starts_at: Instant::now(),
+            hold_ends_at: None,
             waits_for_leave: false,
             mouse: MouseState::default(),
             keys: Vec::new(),
@@ -223,9 +226,14 @@ impl Job {
         let mut clicks = 0;
         loop {
             self.signals.sleep_until(due)?;
-            // From the start of this click: its own length is part of the interval
-            due = Instant::now() + next_interval();
+            let clicked_at = Instant::now();
             click()?;
+            // The interval includes a click, but is the pause between two holds
+            let counts_from = match orders.click.click_type {
+                ClickType::Single | ClickType::Double => clicked_at,
+                ClickType::Hold => Instant::now(),
+            };
+            due = counts_from + next_interval();
             clicks += 1;
             report(clicks);
             if clicks == orders.amount {
@@ -355,6 +363,9 @@ impl Shared {
             Activity::Running => job.run(
                 || {
                     let signals = &job.signals;
+                    if click.click_type == ClickType::Hold {
+                        self.report_hold(job, Instant::now() + click.hold);
+                    }
                     autoclick(app_mode, click, mouse(), interval_ms, &mut rng, signals)
                 },
                 |clicks| {
@@ -362,6 +373,7 @@ impl Shared {
                     // Or the count could end up in the next run
                     if job.signals.check().is_ok() {
                         state.status.clicks = clicks;
+                        state.status.hold_ends_at = None;
                     }
                 },
             ),
@@ -376,6 +388,13 @@ impl Shared {
         }
         drop(state);
         self.ctx.request_repaint();
+    }
+
+    fn report_hold(&self, job: &Job, ends_at: Instant) {
+        let mut state = self.lock();
+        if job.signals.check().is_ok() {
+            state.status.hold_ends_at = Some(ends_at);
+        }
     }
 
     /// The watcher thread.
@@ -487,6 +506,7 @@ impl State {
             signals.stop();
         }
         self.status.activity = Activity::Idle;
+        self.status.hold_ends_at = None;
         self.status.waits_for_leave = false;
     }
 
@@ -646,6 +666,7 @@ impl Default for Orders {
                 click_coord: (0.0, 0.0),
                 click_position: ClickPosition::Mouse,
                 click_type: ClickType::Single,
+                hold: Duration::ZERO,
             },
             interval_ms: 0,
             amount: 0,
@@ -732,6 +753,22 @@ mod tests {
         assert_eq!(job.run(click, |_| ()), Ok(()));
         assert!(times.is_sorted());
         assert!(times[2] - times[1] >= interval && times[3] - times[2] >= interval);
+    }
+
+    #[test]
+    fn the_interval_is_the_pause_between_two_holds() {
+        let hold = Duration::from_millis(20);
+        let mut orders = Orders {
+            amount: 2,
+            interval_ms: 20,
+            ..Default::default()
+        };
+        orders.click.click_type = ClickType::Hold;
+        let job = job(orders);
+        let started = Instant::now();
+        let click = || job.signals.sleep(hold);
+        assert_eq!(job.run(click, |_| ()), Ok(()));
+        assert!(started.elapsed() >= hold * 2 + Duration::from_millis(20));
     }
 
     #[test]
