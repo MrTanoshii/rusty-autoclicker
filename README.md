@@ -33,6 +33,10 @@
 
 [![](/screenshots/v2.6.0/rusty-autoclicker_hotkey_change.png?raw=true "Hotkey Change")](#)
 
+##### Options
+
+[![](/screenshots/v2.6.0/rusty-autoclicker_options.png?raw=true "Options")](#)
+
 ##### Setting Coordinates
 
 [![](/screenshots/v2.6.0/rusty-autoclicker_setting_coordinates.png?raw=true "Setting Coordinates")](#)
