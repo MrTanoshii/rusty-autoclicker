@@ -37,6 +37,8 @@ impl RustyAutoClickerApp {
             let mut text = self.autoclick_button_label();
             if running {
                 text += &format!("\n{}", self.run_progress());
+            } else if self.status.clicks > 0 {
+                text += &format!("\nlast run: {}", clicks(self.status.clicks));
             }
             if button(ui, usable && !holding, running, text) {
                 if running {
@@ -74,9 +76,11 @@ impl RustyAutoClickerApp {
             let left = left.as_secs_f32().ceil();
             format!("holding {} for {left} s", self.click_btn)
         } else {
-            match self.parsed_click_amount() {
-                0 => format!("{} clicks", self.status.clicks),
-                amount => format!("{} / {amount} clicks", self.status.clicks),
+            let sent = self.status.clicks;
+            if self.click_forever {
+                clicks(sent)
+            } else {
+                format!("{sent} / {}", clicks(self.parsed_click_amount()))
             }
         }
     }
@@ -88,4 +92,8 @@ impl RustyAutoClickerApp {
             format!("holding {}", self.click_btn)
         }
     }
+}
+
+fn clicks(number: u64) -> String {
+    format!("{number} click{}", if number == 1 { "" } else { "s" })
 }

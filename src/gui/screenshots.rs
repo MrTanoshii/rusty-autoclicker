@@ -42,7 +42,7 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 19] = [
+const SCREENS: [Screen; 20] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
         app.status.access = Access::Refused;
@@ -88,9 +88,15 @@ const SCREENS: [Screen; 19] = [
         app.mode = InteractionMode::SettingCoord;
     }),
     ("running", WINDOW, |app| {
+        app.click_forever = false;
         app.click_amount_str = "50".to_owned();
         app.status.activity = Activity::Running;
         app.status.clicks = 12;
+    }),
+    ("last-run", WINDOW, |app| {
+        app.click_forever = false;
+        app.click_amount_str = "5000".to_owned();
+        app.status.clicks = 5000;
     }),
     ("timed-hold", WINDOW, |app| {
         app.click_type = ClickType::Hold;

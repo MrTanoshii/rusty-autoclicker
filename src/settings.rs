@@ -63,6 +63,9 @@ pub struct Setup {
     pub min_str: String,
     pub sec_str: String,
     pub ms_str: String,
+    /// Missing in files from older versions, where an amount of 0 meant the same
+    #[serde(default)]
+    pub click_forever: Option<bool>,
     pub click_amount_str: String,
     pub click_x_str: String,
     pub click_y_str: String,
@@ -88,6 +91,7 @@ impl Default for Setup {
             min_str: DEFAULT_MIN_STR.to_owned(),
             sec_str: DEFAULT_SEC_STR.to_owned(),
             ms_str: DEFAULT_MS_STR.to_owned(),
+            click_forever: Some(true),
             click_amount_str: DEFAULT_CLICK_AMOUNT_STR.to_owned(),
             click_x_str: DEFAULT_CLICK_X_STR.to_owned(),
             click_y_str: DEFAULT_CLICK_Y_STR.to_owned(),
@@ -165,6 +169,13 @@ pub fn load(storage: &dyn Storage) -> (Settings, Setup) {
     if let ClickButton::Key(key) = setup.click_btn {
         setup.click_key = key;
     }
+    if setup.click_forever.is_none() {
+        let amount = setup.click_amount_str.parse().unwrap_or(0);
+        setup.click_forever = Some(amount == 0);
+        if amount == 0 {
+            setup.click_amount_str = DEFAULT_CLICK_AMOUNT_STR.to_owned();
+        }
+    }
     setup.repair_keys();
     (settings, setup)
 }
@@ -205,6 +216,7 @@ mod tests {
     fn changed_setup() -> Setup {
         Setup {
             ms_str: "250".to_owned(),
+            click_forever: Some(false),
             click_x_str: "-40".to_owned(),
             app_mode: AppMode::Humanlike,
             click_btn: ClickButton::Key(Key::KeyQ),
@@ -268,6 +280,26 @@ mod tests {
         let (_, loaded) = load(&storage);
         assert_eq!(loaded.key_autoclick, Some(HOTKEY_AUTOCLICK));
         assert_eq!(loaded.key_hold, setup.key_hold);
+    }
+
+    #[test]
+    fn an_amount_from_an_older_version_keeps_its_meaning() {
+        let loaded = |amount: &str| {
+            let setup = Setup {
+                click_amount_str: amount.to_owned(),
+                ..Default::default()
+            };
+            let mut storage = MemoryStorage::default();
+            store(&mut storage, &Settings::default(), &setup);
+            let saved = storage.0.get_mut(KEY_SETUP).unwrap();
+            let without = saved.replace("click_forever:Some(true),", "");
+            assert_ne!(*saved, without);
+            *saved = without;
+            let (_, setup) = load(&storage);
+            (setup.click_forever, setup.click_amount_str)
+        };
+        assert_eq!(loaded("0"), (Some(true), "100".to_owned()));
+        assert_eq!(loaded("5000"), (Some(false), "5000".to_owned()));
     }
 
     #[test]

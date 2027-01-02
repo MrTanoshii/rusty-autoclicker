@@ -57,8 +57,8 @@ pub struct Orders {
     pub app_mode: AppMode,
     pub click: ClickInfo,
     pub interval_ms: u64,
-    /// `0` means "click forever"
-    pub amount: u64,
+    /// `None` is forever
+    pub amount: Option<u64>,
     pub start_delay: Duration,
 
     pub key_autoclick: Keycode,
@@ -101,7 +101,7 @@ pub struct Press {
 pub struct Status {
     pub access: Access,
     pub activity: Activity,
-    /// Clicks sent in this run
+    /// Clicks sent in this run, or in the last one
     pub clicks: u64,
     /// When the start delay is over
     pub starts_at: Instant,
@@ -240,7 +240,7 @@ impl Job {
             due = counts_from + next_interval();
             clicks += 1;
             report(clicks);
-            if clicks == orders.amount {
+            if Some(clicks) == orders.amount {
                 return Ok(());
             }
         }
@@ -341,7 +341,9 @@ impl Shared {
             job.signals.begin();
         }
         state.status.activity = activity;
-        state.status.clicks = 0;
+        if activity == Activity::Running {
+            state.status.clicks = 0;
+        }
         state.status.starts_at = job.starts_at;
         state.status.waits_for_leave = waits_for_leave;
         state.signals = Some(job.signals.clone());
@@ -390,8 +392,8 @@ impl Shared {
                 },
                 |clicks| {
                     let mut state = self.lock();
-                    // Or the count could end up in the next run
-                    if job.signals.check().is_ok() {
+                    // Also after a stop, for a click that was on its way, but not in the next run
+                    if job.signals.check().is_ok() || state.signals.is_none() {
                         state.status.clicks = clicks;
                         state.status.hold_ends_at = None;
                     }
@@ -699,7 +701,7 @@ impl Default for Orders {
                 hold: Duration::ZERO,
             },
             interval_ms: 0,
-            amount: 0,
+            amount: None,
             start_delay: Duration::ZERO,
             key_autoclick: HOTKEY_AUTOCLICK,
             key_hold: HOTKEY_HOLD,
@@ -752,7 +754,7 @@ mod tests {
     #[test]
     fn a_run_ends_at_its_amount() {
         let job = job(Orders {
-            amount: 3,
+            amount: Some(3),
             ..Default::default()
         });
         let (mut clicks, mut reported) = (0, Vec::new());
@@ -770,7 +772,7 @@ mod tests {
     fn a_run_keeps_its_interval_and_start_delay() {
         let interval = Duration::from_millis(15);
         let mut job = job(Orders {
-            amount: 3,
+            amount: Some(3),
             interval_ms: 15,
             ..Default::default()
         });
@@ -790,7 +792,7 @@ mod tests {
     fn the_interval_is_the_pause_between_two_holds() {
         let hold = Duration::from_millis(20);
         let mut orders = Orders {
-            amount: 2,
+            amount: Some(2),
             interval_ms: 20,
             ..Default::default()
         };
@@ -805,7 +807,7 @@ mod tests {
     #[test]
     fn a_run_started_by_mouse_waits_one_interval() {
         let mut job = job(Orders {
-            amount: 1,
+            amount: Some(1),
             interval_ms: 15,
             ..Default::default()
         });

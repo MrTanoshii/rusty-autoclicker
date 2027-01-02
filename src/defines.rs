@@ -66,7 +66,7 @@ pub const DEFAULT_HR_STR: &str = "0";
 pub const DEFAULT_MIN_STR: &str = "0";
 pub const DEFAULT_SEC_STR: &str = "0";
 pub const DEFAULT_MS_STR: &str = "100";
-pub const DEFAULT_CLICK_AMOUNT_STR: &str = "0";
+pub const DEFAULT_CLICK_AMOUNT_STR: &str = "100";
 pub const DEFAULT_CLICK_X_STR: &str = "0";
 pub const DEFAULT_CLICK_Y_STR: &str = "0";
 pub const DEFAULT_HOLD_STR: &str = "5";
@@ -74,6 +74,7 @@ pub const DEFAULT_START_DELAY_STR: &str = "0";
 
 // Maximum lengths for sanitized numeric inputs
 pub const INPUT_LEN_TIME: usize = 5;
+pub const INPUT_LEN_AMOUNT: usize = 7;
 pub const INPUT_LEN_COORD: usize = 7;
 pub const INPUT_LEN_DELAY: usize = 3;
 

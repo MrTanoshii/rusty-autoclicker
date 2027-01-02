@@ -39,10 +39,22 @@ impl RustyAutoClickerApp {
                     "START holds the button down for this long each time.\n\
                      The click interval is then the pause between two holds",
                 );
-            number_in(ui, &mut self.hold_str, 36.0, "sec");
+            if number_in(ui, &mut self.hold_str, 36.0, "sec").changed() {
+                self.click_type = ClickType::Hold;
+            }
         });
-        row(ui, "Click Amount (0 = forever)", free, |ui| {
-            number(ui, &mut self.click_amount_str, 44.0);
+        row(ui, "Click Amount", free, |ui| {
+            ui.selectable_value(&mut self.click_forever, true, "Forever")
+                .on_hover_text("Click until you stop it");
+            ui.separator();
+            ui.selectable_value(&mut self.click_forever, false, "Stop After");
+            let amount = number_in(ui, &mut self.click_amount_str, 64.0, "clicks");
+            if amount.changed() {
+                self.click_forever = false;
+            }
+            if amount.lost_focus() {
+                self.click_amount_str = self.parsed_click_amount().to_string();
+            }
         });
         row(ui, "Click Position", free, |ui| {
             ui.selectable_value(&mut self.click_position, ClickPosition::Mouse, "Mouse")
@@ -52,7 +64,9 @@ impl RustyAutoClickerApp {
                 .on_hover_text("Always click the same point");
             for (name, text) in [("X", &mut self.click_x_str), ("Y", &mut self.click_y_str)] {
                 let name = ui.label(name);
-                number(ui, text, 40.0).labelled_by(name.id);
+                if number(ui, text, 40.0).labelled_by(name.id).changed() {
+                    self.click_position = ClickPosition::Coord;
+                }
             }
             if ui
                 .button("Set")

@@ -291,8 +291,8 @@ fn set_pressed(button: Option<ClickButton>) {
     *PRESSED.lock().unwrap_or_else(PoisonError::into_inner) = button;
 }
 
-/// Press and release the button/key, optionally keeping it down for `hold`. It is released
-/// early when stopped.
+/// Press and release the button/key, optionally keeping it down for `hold`. When stopped it is
+/// released early, which still counts as a click; `Stopped` means that nothing was pressed.
 pub fn click_once(
     button: ClickButton,
     hold: Option<Duration>,
@@ -301,13 +301,12 @@ pub fn click_once(
     signals.check()?;
     let pressed_at = Instant::now();
     press_button(button);
-    let held = match hold {
+    if let Some(hold) = hold {
         // From before `send`, which may already have waited for the OS
-        Some(hold) => signals.sleep_until(pressed_at + hold),
-        None => Ok(()),
-    };
+        let _ = signals.sleep_until(pressed_at + hold);
+    }
     release_button(button);
-    held
+    Ok(())
 }
 
 /// Autoclick the mouse

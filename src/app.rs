@@ -28,6 +28,8 @@ pub struct RustyAutoClickerApp {
     pub sec_str: String,
     pub ms_str: String,
     pub hold_str: String,
+    /// Whether a run goes on until it is stopped, rather than for `click_amount_str` clicks
+    pub click_forever: bool,
     pub click_amount_str: String,
     pub click_x_str: String,
     pub click_y_str: String,
@@ -86,6 +88,7 @@ impl RustyAutoClickerApp {
             sec_str: setup.sec_str,
             ms_str: setup.ms_str,
             hold_str: setup.hold_str,
+            click_forever: setup.click_forever.unwrap_or(true),
             click_amount_str: setup.click_amount_str,
             click_x_str: setup.click_x_str,
             click_y_str: setup.click_y_str,
@@ -168,6 +171,7 @@ impl RustyAutoClickerApp {
             sec_str: self.sec_str.clone(),
             ms_str: self.ms_str.clone(),
             hold_str: self.hold_str.clone(),
+            click_forever: Some(self.click_forever),
             click_amount_str: self.click_amount_str.clone(),
             click_x_str,
             click_y_str,
@@ -190,6 +194,7 @@ impl RustyAutoClickerApp {
         self.sec_str = setup.sec_str;
         self.ms_str = setup.ms_str;
         self.hold_str = setup.hold_str;
+        self.click_forever = true;
         self.click_amount_str = setup.click_amount_str;
         self.click_x_str = setup.click_x_str;
         self.click_y_str = setup.click_y_str;
@@ -325,7 +330,7 @@ impl RustyAutoClickerApp {
         sanitize_string(&mut self.sec_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.ms_str, INPUT_LEN_TIME);
         sanitize_string(&mut self.hold_str, INPUT_LEN_TIME);
-        sanitize_string(&mut self.click_amount_str, INPUT_LEN_TIME);
+        sanitize_string(&mut self.click_amount_str, INPUT_LEN_AMOUNT);
         sanitize_i64_string(&mut self.click_x_str, INPUT_LEN_COORD);
         sanitize_i64_string(&mut self.click_y_str, INPUT_LEN_COORD);
         sanitize_string(&mut self.settings.start_delay_str, INPUT_LEN_DELAY);
@@ -341,9 +346,9 @@ impl RustyAutoClickerApp {
         )
     }
 
-    /// Number of clicks to perform; `0` means "click forever".
+    /// The number of clicks on the "Click Amount" line, at least one.
     pub fn parsed_click_amount(&self) -> u64 {
-        self.click_amount_str.parse().unwrap_or_default()
+        self.click_amount_str.parse().unwrap_or(1).max(1)
     }
 
     /// How long each hold of a run lasts.
@@ -437,7 +442,7 @@ impl RustyAutoClickerApp {
                 hold: self.parsed_hold(),
             },
             interval_ms: self.parsed_interval_ms(),
-            amount: self.parsed_click_amount(),
+            amount: (!self.click_forever).then(|| self.parsed_click_amount()),
             start_delay: self.parsed_start_delay(),
             key_autoclick: self.key_autoclick,
             key_hold: self.key_hold,
