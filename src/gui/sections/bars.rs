@@ -1,4 +1,4 @@
-use eframe::egui::{self, Align, Layout, Ui};
+use eframe::egui::{self, Align, Layout, RichText, Ui};
 
 use crate::{RustyAutoClickerApp, types::AppMode};
 
@@ -31,14 +31,23 @@ impl RustyAutoClickerApp {
     pub fn show_bottombar(&self, ui: &mut Ui) {
         egui::Panel::bottom("bottom_panel").show(ui, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                // Without the app's name, which is in the title bar, to leave room for the rest
                 ui.hyperlink_to(
-                    concat!("rusty-autoclicker v", env!("CARGO_PKG_VERSION")),
+                    concat!("v", env!("CARGO_PKG_VERSION")),
                     env!("CARGO_PKG_REPOSITORY"),
-                );
+                )
+                .on_hover_text("Open the project's page");
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     if self.settings.show_info {
+                        let (x, y) = self.status.mouse.coords;
+                        ui.label("Mouse at");
+                        // As wide as most positions, so that the rest doesn't move with the mouse
+                        ui.strong(format!("{:<11}", format!("{x}, {y}")));
+                        ui.separator();
+                        ui.label("Pressed");
                         // Cut off where the link starts, when many keys are pressed
-                        ui.add(egui::Label::new(self.device_info()).truncate());
+                        let pressed = RichText::new(self.pressed()).strong();
+                        ui.add(egui::Label::new(pressed).truncate());
                     }
                 });
             });
@@ -59,25 +68,25 @@ impl RustyAutoClickerApp {
         });
     }
 
-    /// Where the mouse is, and the mouse buttons and keys that are pressed.
-    fn device_info(&self) -> String {
-        let (x, y) = self.status.mouse.coords;
-        let mut info = format!("Mouse {x}, {y} ");
+    /// The mouse buttons and keys that are pressed.
+    fn pressed(&self) -> String {
         let is_x11 = cfg!(target_os = "linux"); // it numbers the buttons differently
         let buttons = self.status.mouse.button_pressed.iter().enumerate().skip(1);
-        for (number, _) in buttons.filter(|(_, pressed)| **pressed) {
-            info += &match number {
-                1 => " Left".to_owned(),
-                2 if is_x11 => " Middle".to_owned(),
-                3 if is_x11 => " Right".to_owned(),
-                2 => " Right".to_owned(),
-                3 => " Middle".to_owned(),
-                number => format!(" {number}"),
-            };
+        let buttons = buttons.filter(|(_, pressed)| **pressed);
+        let buttons = buttons.map(|(number, _)| match number {
+            1 => "Left".to_owned(),
+            2 if is_x11 => "Middle".to_owned(),
+            3 if is_x11 => "Right".to_owned(),
+            2 => "Right".to_owned(),
+            3 => "Middle".to_owned(),
+            number => format!("Button {number}"),
+        });
+        let keys = self.status.keys.iter().map(ToString::to_string);
+        let pressed: Vec<String> = buttons.chain(keys).collect();
+        if pressed.is_empty() {
+            "none".to_owned()
+        } else {
+            pressed.join(", ")
         }
-        for key in &self.status.keys {
-            info += &format!(" {key}");
-        }
-        info
     }
 }
