@@ -34,6 +34,22 @@ impl RustyAutoClickerApp {
         Some((mouse, keys))
     }
 
+    /// Let a run or hold that was started by mouse begin once the mouse has left our
+    /// window. A window that isn't drawn gets no news of the mouse, and isn't under it.
+    fn check_mouse_left(&mut self, ctx: &egui::Context) {
+        let was_drawn = std::mem::take(&mut self.is_drawn);
+        if !self.waits_for_leave || (was_drawn && ctx.input(|input| input.pointer.has_pointer())) {
+            return;
+        }
+        self.waits_for_leave = false;
+        if self.is_holding() {
+            self.press_hold();
+        } else if self.is_autoclicking() {
+            // A full interval from here, as the mouse is still on its way
+            self.last_click = Some(self.run_start.max(Instant::now()));
+        }
+    }
+
     /// Pick up the monitor layout for the next run or hold. Only while idle, so
     /// that it never slows down the clicks, and only on Windows, see
     /// [`set_move_origin`].
@@ -130,7 +146,7 @@ impl RustyAutoClickerApp {
                 self.mode = InteractionMode::Idle;
             } else if self.is_idle() && !self.is_window_open() {
                 // Start autoclick, first click is instantaneous
-                self.start_autoclick(true);
+                self.start_autoclick(false);
             }
         }
     }
@@ -145,7 +161,7 @@ impl RustyAutoClickerApp {
             if self.is_holding() {
                 self.stop_hold();
             } else if self.is_idle() && !self.is_window_open() {
-                self.start_hold();
+                self.start_hold(false);
             }
         }
     }
@@ -162,6 +178,7 @@ impl RustyAutoClickerApp {
         mouse_coord: (i32, i32),
     ) -> bool {
         if !self.is_autoclicking()
+            || self.waits_for_leave
             || now < self.run_start
             || !click_due(self.last_click, now, interval)
         {
@@ -302,6 +319,7 @@ impl eframe::App for RustyAutoClickerApp {
         self.handle_autoclick_toggle(&keys);
         self.handle_hold_toggle(&keys);
         self.stop_in_corner(mouse.coords, click_coord);
+        self.check_mouse_left(ctx);
 
         // At most one of these runs per pass (mutually exclusive)
         if !self.dispatch_click(
@@ -366,6 +384,7 @@ impl eframe::App for RustyAutoClickerApp {
         // Cheap `Arc`-handle clone of the context so helpers/windows can use it without
         // conflicting with the `&mut ui` borrows taken by `show`.
         let ctx = ui.ctx().clone();
+        self.is_drawn = true;
 
         if matches!(self.devices, Devices::Refused) {
             self.show_access_refused(ui);

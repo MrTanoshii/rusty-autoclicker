@@ -77,7 +77,7 @@ impl RustyAutoClickerApp {
                             self.mode = InteractionMode::Idle;
                         } else {
                             // Start autoclick, first click is delayed
-                            self.start_autoclick(false);
+                            self.start_autoclick(true);
                         }
                     }
 
@@ -94,7 +94,7 @@ impl RustyAutoClickerApp {
                         if self.is_holding() {
                             self.stop_hold();
                         } else {
-                            self.start_hold();
+                            self.start_hold(true);
                         }
                     }
                 },

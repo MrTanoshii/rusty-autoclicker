@@ -19,7 +19,7 @@ impl RustyAutoClickerApp {
                         ui.disable();
                     }
                     if ui.button(self.autoclick_button_label()).clicked() {
-                        self.start_autoclick(false);
+                        self.start_autoclick(true);
                     }
                 }
 

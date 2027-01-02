@@ -48,6 +48,11 @@ pub struct RustyAutoClickerApp {
     pub frame_start: Instant,
     /// When the run starts, later than START by the start delay
     pub run_start: Instant,
+    /// Started by a click on our own window: nothing is sent until the mouse has
+    /// left it, or the first click would land on the same button and stop it again
+    pub waits_for_leave: bool,
+    /// Whether the window was drawn since the last pass
+    pub is_drawn: bool,
 
     // Counter
     pub click_counter: u64,
@@ -116,6 +121,8 @@ impl RustyAutoClickerApp {
             last_click: None,
             frame_start: Instant::now(),
             run_start: Instant::now(),
+            waits_for_leave: false,
+            is_drawn: false,
 
             // Counter
             click_counter: 0u64,
@@ -399,19 +406,33 @@ impl RustyAutoClickerApp {
     ///
     /// # Arguments
     ///
-    /// * `click_immediately` - Whether the first click is due as soon as the start
-    ///   delay is over, rather than one interval later
-    pub fn start_autoclick(&mut self, click_immediately: bool) {
+    /// * `by_mouse` - Whether it was started by a click on our own window. The first click is
+    ///   then due one interval after the start delay, rather than as soon as that is over
+    pub fn start_autoclick(&mut self, by_mouse: bool) {
         self.click_counter = 0u64;
         self.mode = InteractionMode::Autoclicking;
         self.rng_thread = rng();
 
         self.run_start = Instant::now() + self.parsed_start_delay();
-        self.last_click = (!click_immediately).then_some(self.run_start);
+        self.last_click = by_mouse.then_some(self.run_start);
+        self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
     }
 
     /// Press the currently selected button down and hold it.
-    pub fn start_hold(&mut self) {
+    ///
+    /// # Arguments
+    ///
+    /// * `by_mouse` - Whether it was started by a click on our own window
+    pub fn start_hold(&mut self, by_mouse: bool) {
+        self.mode = InteractionMode::Holding;
+        self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
+        if !self.waits_for_leave {
+            self.press_hold();
+        }
+    }
+
+    /// The part of [`start_hold`](Self::start_hold) that sends input.
+    pub fn press_hold(&mut self) {
         if self.click_position == ClickPosition::Coord {
             move_mouse_to(
                 self.app_mode,
@@ -422,7 +443,6 @@ impl RustyAutoClickerApp {
         }
         press_button(self.click_btn);
         self.held_button = Some(self.click_btn);
-        self.mode = InteractionMode::Holding;
     }
 
     /// Release the held button (if any) and return to idle.
