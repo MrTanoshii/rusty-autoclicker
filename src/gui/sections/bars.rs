@@ -63,10 +63,13 @@ impl RustyAutoClickerApp {
     fn device_info(&self) -> String {
         let (x, y) = self.status.mouse.coords;
         let mut info = format!("Mouse {x}, {y} ");
+        let is_x11 = cfg!(target_os = "linux"); // it numbers the buttons differently
         let buttons = self.status.mouse.button_pressed.iter().enumerate().skip(1);
         for (number, _) in buttons.filter(|(_, pressed)| **pressed) {
             info += &match number {
                 1 => " Left".to_owned(),
+                2 if is_x11 => " Middle".to_owned(),
+                3 if is_x11 => " Right".to_owned(),
                 2 => " Right".to_owned(),
                 3 => " Middle".to_owned(),
                 number => format!(" {number}"),
