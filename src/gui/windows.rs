@@ -92,6 +92,14 @@ impl RustyAutoClickerApp {
                         self.confirming_reset = false;
                     }
                 });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label("Built with");
+                    ui.hyperlink_to("egui", "https://github.com/emilk/egui");
+                    ui.label("and");
+                    ui.hyperlink_to("eframe", "https://github.com/emilk/egui/tree/master/eframe");
+                });
+                egui::warn_if_debug_build(ui);
             });
         self.options_window_open = open;
     }
