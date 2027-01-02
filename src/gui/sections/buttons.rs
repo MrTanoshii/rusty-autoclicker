@@ -9,6 +9,7 @@ use crate::{
     RustyAutoClickerApp,
     defines::{FONT_FAMILY, FONT_SIZE},
     engine::Activity,
+    utils::group_digits,
 };
 
 const BUTTON_HEIGHT: f32 = 40.0;
@@ -34,6 +35,8 @@ impl RustyAutoClickerApp {
             .inner
         };
         ui.horizontal(|ui| {
+            // Two counts in the millions just fit, and would otherwise widen the button
+            ui.spacing_mut().button_padding.x = 0.0;
             let mut text = self.autoclick_button_label();
             if running {
                 text += &format!("\n{}", self.run_progress());
@@ -80,7 +83,7 @@ impl RustyAutoClickerApp {
             if self.click_forever {
                 clicks(sent)
             } else {
-                format!("{sent} / {}", clicks(self.parsed_click_amount()))
+                format!("{} / {}", group(sent), clicks(self.parsed_click_amount()))
             }
         }
     }
@@ -95,5 +98,13 @@ impl RustyAutoClickerApp {
 }
 
 fn clicks(number: u64) -> String {
-    format!("{number} click{}", if number == 1 { "" } else { "s" })
+    format!(
+        "{} click{}",
+        group(number),
+        if number == 1 { "" } else { "s" }
+    )
+}
+
+fn group(number: u64) -> String {
+    group_digits(&number.to_string())
 }

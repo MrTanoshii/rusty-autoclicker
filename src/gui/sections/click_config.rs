@@ -14,9 +14,9 @@ impl RustyAutoClickerApp {
 
         row(ui, "Click Interval", free, |ui| {
             number_in(ui, &mut self.hr_str, 36.0, "hr");
-            number_in(ui, &mut self.min_str, 36.0, "min");
-            number_in(ui, &mut self.sec_str, 36.0, "sec");
-            number_in(ui, &mut self.ms_str, 36.0, "ms");
+            number_in(ui, &mut self.min_str, 44.0, "min");
+            number_in(ui, &mut self.sec_str, 44.0, "sec");
+            number_in(ui, &mut self.ms_str, 52.0, "ms");
         });
         row(ui, "Click Button", free, |ui| {
             for button in [Button::Left, Button::Right, Button::Middle] {
@@ -39,7 +39,7 @@ impl RustyAutoClickerApp {
                     "START holds the button down for this long each time.\n\
                      The click interval is then the pause between two holds",
                 );
-            if number_in(ui, &mut self.hold_str, 36.0, "sec").changed() {
+            if number_in(ui, &mut self.hold_str, 52.0, "sec").changed() {
                 self.click_type = ClickType::Hold;
             }
         });
@@ -48,7 +48,7 @@ impl RustyAutoClickerApp {
                 .on_hover_text("Click until you stop it");
             ui.separator();
             ui.selectable_value(&mut self.click_forever, false, "Stop After");
-            let amount = number_in(ui, &mut self.click_amount_str, 64.0, "clicks");
+            let amount = number_in(ui, &mut self.click_amount_str, 74.0, "clicks");
             if amount.changed() {
                 self.click_forever = false;
             }

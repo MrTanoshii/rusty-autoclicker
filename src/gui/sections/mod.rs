@@ -13,13 +13,20 @@
 //!   menu, and lines never come and go: what doesn't apply is disabled.
 //! - The controls of a line are laid out from left to right and then pushed to the right, rather
 //!   than laid out from the right: Tab moves in the order they are added.
+//! - Numbers that can reach the thousands are grouped with commas, also while they are typed. Only
+//!   the field shows them: the app keeps plain digits. X and Y have none, as they are read in
+//!   pairs with a comma in between.
 //! - The big buttons also show what is going on, as the window is mostly looked at from another one.
 //! - The key to press is chosen by pressing it. A right-click still opens the full list, which also
 //!   has the keys that `device_query` can't read, such as PrintScreen and Pause.
 
-use eframe::egui::{self, Align, Layout, Response, Ui, vec2};
+use eframe::egui::{
+    self, Align, Layout, Response, Ui,
+    text::{CCursor, CCursorRange},
+    vec2,
+};
 
-use crate::RustyAutoClickerApp;
+use crate::{RustyAutoClickerApp, utils::group_digits};
 
 mod bars;
 mod buttons;
@@ -53,15 +60,49 @@ pub fn row(ui: &mut Ui, name: &str, enabled: bool, controls: impl FnOnce(&mut Ui
     ui.add(egui::Separator::default().spacing(ROW_GAP));
 }
 
-/// A text field for a number.
+/// A text field for a number without separators, which may be negative.
 fn number(ui: &mut Ui, text: &mut String, width: f32) -> Response {
     let field = egui::TextEdit::singleline(text).desired_width(width);
     ui.add(field.hint_text("0"))
 }
 
+/// A text field for a number, with separators that `text` is kept free of.
+fn grouped_number(ui: &mut Ui, text: &mut String, width: f32) -> Response {
+    let mut shown = group_digits(text);
+    let field = egui::TextEdit::singleline(&mut shown).desired_width(width);
+    let mut output = field.hint_text("0").show(ui);
+    let response = output.response.response;
+    if !response.changed() {
+        return response;
+    }
+
+    let count_digits = |text: &str| text.chars().filter(char::is_ascii_digit).count();
+    *text = shown.chars().filter(char::is_ascii_digit).collect();
+
+    // The separators may have moved, so keep the cursor behind the same digit
+    if let Some(cursor) = output.cursor_range {
+        let before: String = shown.chars().take(cursor.primary.index.0).collect();
+        let digits_before = count_digits(&before);
+        let grouped = group_digits(text);
+        let mut index = (0..=grouped.len())
+            .find(|index| count_digits(&grouped[..*index]) == digits_before)
+            .unwrap_or(grouped.len());
+        // Delete only removed the separator, which is back: step over it
+        let deletes_forward = ui.input(|input| input.key_pressed(egui::Key::Delete));
+        if deletes_forward && grouped[index..].starts_with(',') {
+            index += 1;
+        }
+        let cursor = CCursorRange::one(CCursor::new(index));
+        output.state.cursor.set_char_range(Some(cursor));
+        output.state.store(ui.ctx(), response.id);
+        ui.ctx().request_discard("the separators may have moved");
+    }
+    response
+}
+
 /// A number with its unit behind it, which is also its name for screen readers.
 fn number_in(ui: &mut Ui, text: &mut String, width: f32, unit: &str) -> Response {
-    let field = number(ui, text, width);
+    let field = grouped_number(ui, text, width);
     let unit = ui.label(unit);
     field.labelled_by(unit.id)
 }
@@ -110,6 +151,73 @@ mod tests {
             output.textures_delta.clear(); // or egui complains that it wasn't drawn
         }
         assert!(width >= 64.0, "only {width} wide");
+    }
+
+    /// Type into a grouped field and press keys in it, and return what it then holds and shows
+    /// the cursor at.
+    fn edit(text: &str, cursor: usize, events: &[egui::Event]) -> (String, usize) {
+        let ctx = egui::Context::default();
+        let mut text = text.to_owned();
+        let mut id = None;
+        let mut draw = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let field = grouped_number(ui, &mut text, 80.0);
+                field.request_focus();
+                id = Some(field.id);
+            });
+            output.textures_delta.clear(); // or egui complains that it wasn't drawn
+            id.unwrap()
+        };
+        let id = draw(Vec::new());
+        let mut state = egui::TextEdit::load_state(&ctx, id).unwrap_or_default();
+        let range = CCursorRange::one(CCursor::new(cursor));
+        state.cursor.set_char_range(Some(range));
+        state.store(&ctx, id);
+        for event in events {
+            draw(vec![event.clone()]);
+        }
+        let state = egui::TextEdit::load_state(&ctx, id).unwrap();
+        (text, state.cursor.char_range().unwrap().primary.index.0)
+    }
+
+    fn press(key: egui::Key) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn separators_move_while_a_number_is_typed() {
+        let typed = |text: &str| egui::Event::Text(text.to_owned());
+        let digits: Vec<_> = "50000".chars().map(|c| typed(&c.to_string())).collect();
+        assert_eq!(edit("", 0, &digits), ("50000".to_owned(), 6)); // 50,000|
+        // In the middle: 1|,000 becomes 12|,000 and then 123|,000 and 1,234|,000
+        assert_eq!(edit("1000", 1, &[typed("2")]), ("12000".to_owned(), 2));
+        let more = [typed("2"), typed("3"), typed("4")];
+        assert_eq!(edit("1000", 1, &more), ("1234000".to_owned(), 5));
+        // Pasted with its own separators, or not a number
+        assert_eq!(edit("", 0, &[typed("5,000")]), ("5000".to_owned(), 5));
+        assert_eq!(edit("5000", 5, &[typed("x")]), ("5000".to_owned(), 5));
+    }
+
+    #[test]
+    fn deleting_goes_through_a_separator() {
+        let deletes = |key, text, cursor, times| edit(text, cursor, &vec![press(key); times]);
+        // The first one only steps over the separator
+        let back = egui::Key::Backspace;
+        assert_eq!(deletes(back, "5000", 2, 1), ("5000".to_owned(), 1));
+        assert_eq!(deletes(back, "15000", 3, 2), ("1000".to_owned(), 1));
+        let delete = egui::Key::Delete;
+        assert_eq!(deletes(delete, "5000", 1, 1), ("5000".to_owned(), 2));
+        assert_eq!(deletes(delete, "5000", 1, 2), ("500".to_owned(), 1));
     }
 
     #[test]

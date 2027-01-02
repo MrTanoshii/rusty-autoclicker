@@ -59,6 +59,18 @@ pub fn sanitize_string(string: &mut String, max_length: usize) {
     truncate_string(string, max_length);
 }
 
+/// Put a comma between each three digits, counted from the end.
+pub fn group_digits(digits: &str) -> String {
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
 /// Sanitize string of expected i64 type
 ///
 /// # Arguments
@@ -459,6 +471,20 @@ mod tests {
         let mut s = String::from("123456789");
         sanitize_string(&mut s, 5);
         assert_eq!(s, "12345");
+    }
+
+    #[test]
+    fn digits_are_grouped_in_threes() {
+        for (digits, grouped) in [
+            ("", ""),
+            ("7", "7"),
+            ("999", "999"),
+            ("5000", "5,000"),
+            ("123456", "123,456"),
+            ("9999999", "9,999,999"),
+        ] {
+            assert_eq!(group_digits(digits), grouped);
+        }
     }
 
     #[test]
