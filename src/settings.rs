@@ -40,6 +40,8 @@ pub struct Settings {
     pub corner_stop: bool,
     /// Whether the mouse position and the pressed buttons and keys are shown
     pub show_info: bool,
+    /// Whether the faster graphics card draws the window. Read by `src/gpu.rs`
+    pub fast_gpu: bool,
     /// Seconds before a run starts
     pub start_delay_str: String,
 }
@@ -51,6 +53,7 @@ impl Default for Settings {
             remember_setup: true,
             corner_stop: false,
             show_info: true,
+            fast_gpu: false,
             start_delay_str: DEFAULT_START_DELAY_STR.to_owned(),
         }
     }
@@ -193,13 +196,13 @@ pub fn store(storage: &mut dyn Storage, settings: &Settings, setup: &Setup) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::collections::HashMap;
 
     use super::*;
 
     #[derive(Default)]
-    struct MemoryStorage(HashMap<String, String>);
+    pub struct MemoryStorage(pub HashMap<String, String>);
 
     impl Storage for MemoryStorage {
         fn get_string(&self, key: &str) -> Option<String> {
@@ -246,6 +249,7 @@ mod tests {
             always_on_top: true,
             corner_stop: true,
             show_info: false,
+            fast_gpu: true,
             start_delay_str: "3".to_owned(),
             ..Default::default()
         };

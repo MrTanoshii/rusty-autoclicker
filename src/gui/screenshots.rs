@@ -42,7 +42,7 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 21] = [
+const SCREENS: [Screen; 22] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
         app.status.access = Access::Refused;
@@ -79,6 +79,10 @@ const SCREENS: [Screen; 21] = [
         app.refused_key = Some(Keycode::F7);
     }),
     ("options", WINDOW, |app| app.options_window_open = true),
+    ("options-two-gpus", WINDOW, |app| {
+        app.options_window_open = true;
+        app.has_gpu_choice = true;
+    }),
     ("options-reset", WINDOW, |app| {
         app.options_window_open = true;
         app.confirming_reset = true;

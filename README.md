@@ -70,6 +70,7 @@ Features that currently are or will be implemented.
 - [x] Options
   - [x] Remember values and hotkeys between runs
   - [x] Show or hide mouse & key info
+  - [x] Use the low-power or the faster graphics card, on computers with both
   - [x] Reset to defaults
 
 ### Advanced features

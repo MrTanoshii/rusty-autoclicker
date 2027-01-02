@@ -74,6 +74,14 @@ impl RustyAutoClickerApp {
                     "Start with the values and hotkeys from last time. These options are always remembered",
                 );
                 ui.checkbox(&mut self.settings.show_info, "Show mouse and key info");
+                ui.add_enabled_ui(self.has_gpu_choice, |ui| {
+                    ui.checkbox(
+                        &mut self.settings.fast_gpu,
+                        "Use the faster graphics card",
+                    )
+                    .on_hover_text("Uses more power. Applies the next time the app starts")
+                    .on_disabled_hover_text("This computer has no second graphics card to choose");
+                });
                 ui.separator();
                 ui.horizontal(|ui| {
                     if !self.confirming_reset {

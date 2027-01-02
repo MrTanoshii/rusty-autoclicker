@@ -8,6 +8,7 @@ use eframe::egui;
 mod app;
 mod defines;
 mod engine;
+mod gpu;
 mod gui;
 mod humanlike;
 mod keys;
@@ -41,6 +42,7 @@ fn main() {
             .with_inner_size(egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT))
             .with_resizable(true)
             .with_icon(load_icon()),
+        wgpu_options: gpu::configuration(),
         persist_window: false, // see the header of `settings.rs`
         ..Default::default()
     };

@@ -10,6 +10,7 @@ use rdev::Key;
 use crate::{
     defines::*,
     engine::{Activity, Engine, Orders, Status},
+    gpu,
     keys::key_from_keycode,
     settings::{self, Settings, Setup},
     types::{AppMode, ClickButton, ClickInfo, ClickPosition, ClickType, Hotkey, InteractionMode},
@@ -36,6 +37,8 @@ pub struct RustyAutoClickerApp {
 
     // Options
     pub settings: Settings,
+    /// Whether this computer has two kinds of graphics card to choose from
+    pub has_gpu_choice: bool,
 
     /// Whether the window was drawn since the last pass
     pub is_drawn: bool,
@@ -95,6 +98,7 @@ impl RustyAutoClickerApp {
 
             // Options
             settings,
+            has_gpu_choice: false,
 
             is_drawn: false,
 
@@ -153,7 +157,8 @@ impl RustyAutoClickerApp {
         ctx.set_global_style(style);
 
         let (settings, setup) = cc.storage.map(settings::load).unwrap_or_default();
-        let app = Self::with(ctx, settings, setup);
+        let mut app = Self::with(ctx, settings, setup);
+        app.has_gpu_choice = cc.wgpu_render_state.as_ref().is_some_and(gpu::has_choice);
         app.apply_window_level(ctx);
         app
     }
