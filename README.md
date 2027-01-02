@@ -54,16 +54,17 @@ Features that currently are or will be implemented.
   - [ ] Random mouse movement between clicks (if click interval permits)
 - [x] Mouse & Preset Coordinates Mode
 - [x] Infinite & fixed click amount
-- [x] Left/Middle/Right mouse clicks
+- [x] Left/Middle/Right mouse clicks (no middle click on macOS)
+- [x] Keyboard key presses instead of mouse clicks
 - [x] Single/Double mouse clicks
 - [x] Hold for a set time, once or repeatedly
 - [x] User customizable hotkeys
 - [x] Save the mouse position as the coordinates to click with a hotkey
+- [x] Delay before clicking starts
+- [x] Stop when the mouse is pushed into a corner of the screen
+- [x] Keep the window always on top
 - [x] Options
-  - [x] Keep the window always on top
   - [x] Remember values and hotkeys between runs
-  - [x] Stop when the mouse is pushed into a corner of the screen
-  - [x] Delay before clicking starts
   - [x] Show or hide mouse & key info
   - [x] Reset to defaults
 

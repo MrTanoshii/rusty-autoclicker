@@ -10,7 +10,8 @@
 //!   two rows with dropdowns, which hid the settings.
 //! - One setting per line, with its name on the left and its controls on the right, in the order
 //!   of a run: what to click, when, where. Everything that affects a run is here and not in a
-//!   menu, and lines never come and go: what doesn't apply is disabled.
+//!   menu, and lines never come and go. A field that doesn't apply stays usable: typing in it
+//!   selects the choice it belongs to.
 //! - The controls of a line are laid out from left to right and then pushed to the right, rather
 //!   than laid out from the right: Tab moves in the order they are added.
 //! - Numbers that can reach the thousands are grouped with commas, also while they are typed. Only

@@ -31,7 +31,7 @@ Version 3 (2026-12-24), applied 2026-12-28. This section records what is deliber
 
 **Different here**
 
-- Subsystem files are the modules' `//!` headers, and the index is the "Where things are" table in `CLAUDE.md`. At about 2,000 lines of code, a separate docs folder would only repeat them.
+- Subsystem files are the modules' `//!` headers, and the index is the "Where things are" table in `CLAUDE.md`. At about 4,700 lines of code, a separate docs folder would only repeat them.
 - `docs/plans/` doesn't exist until there is a plan to put in it.
 - The check for doc links, paths and plan statuses is a Rust test, `tests/docs.rs`, so `cargo test` and CI run it without another tool.
 - Screenshots are drawn by an ignored test, `src/gui/screenshots.rs`, not captured from the screen: macOS asks for permissions that the user doesn't want to grant.

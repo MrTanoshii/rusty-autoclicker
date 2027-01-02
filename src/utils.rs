@@ -197,7 +197,7 @@ fn send(event_type: &EventType) {
     }
 }
 
-/// [Humanlike] Glide the mouse from `start_coords` to `click_coord` like a
+/// Glide the mouse from `start_coords` to `click_coord` like a
 /// hand would, see [`glide_path`]. The final event lands exactly on
 /// `click_coord`.
 ///
@@ -269,7 +269,7 @@ pub fn move_mouse_to(
     Ok(())
 }
 
-/// Press the button/key down without releasing it (used by click-and-hold).
+/// Press the button/key down without releasing it.
 pub fn press_button(button: ClickButton) {
     // Before sending: releasing a button that isn't down yet is harmless
     set_pressed(Some(button));
@@ -279,7 +279,7 @@ pub fn press_button(button: ClickButton) {
     }
 }
 
-/// Release a previously pressed button/key (used by click-and-hold).
+/// Release a previously pressed button/key.
 pub fn release_button(button: ClickButton) {
     match button {
         ClickButton::Mouse(button) => send(&EventType::ButtonRelease(button)),
@@ -288,8 +288,9 @@ pub fn release_button(button: ClickButton) {
     set_pressed(None);
 }
 
-/// Release the button/key that is still down, if any. The panic hook calls
-/// this, so a crash never leaves a button stuck pressed at the OS level.
+/// Release the button/key that is still down, if any. Called when a run or hold
+/// ends, when the app closes, and by the panic hook, so that not even a crash
+/// leaves a button stuck pressed at the OS level.
 pub fn release_pressed() {
     // Not in the `if let` itself: `release_button` locks it again
     let pressed = *PRESSED.lock().unwrap_or_else(PoisonError::into_inner);

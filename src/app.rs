@@ -250,8 +250,8 @@ impl RustyAutoClickerApp {
     }
 
     /// Disable the remaining widgets in `ui`'s current container while the app
-    /// [`is_busy`](Self::is_busy). egui's `disable()` is container-scoped and
-    /// permanent, so this mirrors the inline guard it replaces.
+    /// [`is_busy`](Self::is_busy). egui's `disable()` can't be undone for that
+    /// container.
     pub fn disable_if_busy(&self, ui: &mut egui::Ui) {
         if self.is_busy() {
             ui.disable();

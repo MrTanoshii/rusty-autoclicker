@@ -46,9 +46,8 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Pick up the monitor layout for the next run or hold. Only while idle, so
-    /// that it never slows down the clicks, and only on Windows, see
-    /// [`set_move_origin`].
+    /// Pick up the monitor layout for the next run or hold. Only while idle, and
+    /// only on Windows, see [`set_move_origin`].
     fn update_move_origin(&self, frame: &eframe::Frame) {
         if !cfg!(target_os = "windows") || !self.is_idle() {
             return;
@@ -62,8 +61,8 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Read the monitor layout for [`stop_in_corner`](Self::stop_in_corner). Only
-    /// while idle and once in a while, so that it never slows down the clicks.
+    /// Read the monitor layout, which the engine needs to stop in a corner. Only
+    /// while that option is on, while idle, and once in a while.
     fn update_monitors(&mut self, frame: &eframe::Frame) {
         let is_fresh = self
             .monitors_read
@@ -167,7 +166,7 @@ impl RustyAutoClickerApp {
 
 impl eframe::App for RustyAutoClickerApp {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        // Blend in wherever the panels don't cover the window, such as below the "Set Coords" bar
+        // Blend in wherever the panels don't cover the window, such as below the bar of "Set"
         visuals.panel_fill.to_normalized_gamma_f32()
     }
 

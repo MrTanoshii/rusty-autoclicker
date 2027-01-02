@@ -1,15 +1,16 @@
-//! What the app remembers between runs, and the options in the "Options" window.
+//! What the app remembers between runs.
 //!
-//! [`Settings`] are the options themselves and are always saved. [`Setup`] is everything else the
-//! user can fill in: the main screen and the hotkeys. It is saved only while
-//! [`Settings::remember_setup`] is on, and removed from the file once that is turned off.
+//! [`Settings`] are the options, in the "Options" window and on the "Start Delay" line of the main
+//! screen, and are always saved. [`Setup`] is everything else the user can fill in: the rest of the
+//! main screen and the hotkeys. It is saved only while [`Settings::remember_setup`] is on, and
+//! removed from the file once that is turned off.
 //!
 //! # Design decisions
 //!
 //! - eframe's storage picks the folder on each system and saves every 30 seconds and on exit. Its
-//!   folder is named after [`APP_ID`](crate::defines::APP_ID) and not the window title, which
+//!   folder is named after [`APP_ID`] and not the window title, which
 //!   contains the version: every update would start from scratch.
-//! - The window's size and position are not saved: "Set Coords" shrinks and moves the window, and
+//! - The window's size and position are not saved: "Set" shrinks and moves the window, and
 //!   quitting during it would bring the app back like that.
 //! - Hotkeys are saved by name, as `device_query` has no support for `serde`. A hotkey that is
 //!   unset, unknown or already used comes back as the default.
@@ -28,7 +29,7 @@ use crate::{
 const KEY_SETTINGS: &str = "settings";
 const KEY_SETUP: &str = "setup";
 
-/// The options in the "Options" window.
+/// The options, which are always saved.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 #[serde(default)]
 pub struct Settings {
@@ -55,7 +56,7 @@ impl Default for Settings {
     }
 }
 
-/// The values on the main screen, and the hotkeys.
+/// The other values on the main screen, and the hotkeys.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 #[serde(default)]
 pub struct Setup {

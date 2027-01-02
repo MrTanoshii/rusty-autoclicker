@@ -7,7 +7,7 @@ A desktop autoclicker for Windows, Linux and macOS. One Rust crate: egui/eframe 
 A running app reads its hotkeys even when another window has focus, and it moves and clicks the real mouse.
 
 - Don't trigger START, HOLD, F6 or F7 in a running app. Ask the user to try them. Screenshots don't need them: see `.claude/rules/visual-changes.md` → "Capture steps".
-- No test may call `send`, `press_button`, `release_button`, `release_pressed`, `move_mouse_to`, `click_once` or `autoclick` from `src/utils.rs`, start a job through `Engine` in `src/engine.rs`, or drop an `Engine` or the app: they send real input. Put timing and path logic in pure functions, as `src/humanlike.rs` does, and test those with a seeded RNG.
+- No test may call `send`, `press_button`, `release_button`, `release_pressed`, `move_to`, `move_mouse_to`, `click_once` or `autoclick` from `src/utils.rs`, start a job through `Engine` in `src/engine.rs`, or drop an `Engine` or the app: they send real input. Put timing and path logic in pure functions, as `src/humanlike.rs` does, and test those with a seeded RNG.
 - Starting the app needs the user's go. On macOS, the program that starts it also needs Accessibility permission, which only the user can grant.
 
 ## Checks
