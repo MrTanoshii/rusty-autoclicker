@@ -11,8 +11,9 @@ use rdev::Key;
 use crate::{
     defines::*,
     humanlike::vary_interval,
+    keys::key_from_keycode,
     settings::{self, Settings, Setup},
-    types::{AppMode, ClickButton, ClickPosition, ClickType, InteractionMode},
+    types::{AppMode, ClickButton, ClickPosition, ClickType, Hotkey, InteractionMode},
     utils::{
         MonitorArea, interval_ms, move_mouse_to, press_button, release_button, release_pressed,
         sanitize_i64_string, sanitize_string,
@@ -62,9 +63,11 @@ pub struct RustyAutoClickerApp {
     pub click_counter: u64,
 
     // Hotkeys
-    pub key_autoclick: Option<Keycode>,
-    pub key_set_coord: Option<Keycode>,
-    pub key_hold: Option<Keycode>,
+    pub key_autoclick: Keycode,
+    pub key_set_coord: Keycode,
+    pub key_hold: Keycode,
+    /// The key that was just refused, as it already has another use
+    pub refused_key: Option<Keycode>,
 
     // Interaction state (mutually exclusive)
     pub mode: InteractionMode,
@@ -84,7 +87,6 @@ pub struct RustyAutoClickerApp {
 
     // Key states
     pub key_pressed_autoclick: bool,
-    pub key_pressed_esc: bool,
     pub key_pressed_hold: bool,
     pub keys_pressed: Option<Vec<Keycode>>,
 
@@ -133,9 +135,10 @@ impl RustyAutoClickerApp {
             click_counter: 0u64,
 
             // Hotkeys
-            key_autoclick: setup.key_autoclick,
-            key_set_coord: setup.key_set_coord,
-            key_hold: setup.key_hold,
+            key_autoclick: setup.key_autoclick.unwrap_or(HOTKEY_AUTOCLICK),
+            key_set_coord: setup.key_set_coord.unwrap_or(HOTKEY_SET_COORD),
+            key_hold: setup.key_hold.unwrap_or(HOTKEY_HOLD),
+            refused_key: None,
 
             // Interaction state
             mode: InteractionMode::Idle,
@@ -154,7 +157,6 @@ impl RustyAutoClickerApp {
 
             // Key states
             key_pressed_autoclick: false,
-            key_pressed_esc: false,
             key_pressed_hold: false,
             keys_pressed: None,
 
@@ -219,9 +221,9 @@ impl RustyAutoClickerApp {
             click_key: self.click_key,
             click_type: self.click_type,
             click_position: self.click_position,
-            key_autoclick: self.key_autoclick,
-            key_set_coord: self.key_set_coord,
-            key_hold: self.key_hold,
+            key_autoclick: Some(self.key_autoclick),
+            key_set_coord: Some(self.key_set_coord),
+            key_hold: Some(self.key_hold),
         }
     }
 
@@ -240,9 +242,9 @@ impl RustyAutoClickerApp {
         self.click_key = setup.click_key;
         self.click_type = setup.click_type;
         self.click_position = setup.click_position;
-        self.key_autoclick = setup.key_autoclick;
-        self.key_set_coord = setup.key_set_coord;
-        self.key_hold = setup.key_hold;
+        self.key_autoclick = HOTKEY_AUTOCLICK;
+        self.key_set_coord = HOTKEY_SET_COORD;
+        self.key_hold = HOTKEY_HOLD;
 
         self.settings = Settings::default();
         self.apply_window_level(ctx);
@@ -295,28 +297,58 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Label for the start/stop autoclick button, e.g. `🖱 START (F6)`,
-    /// `🖱 STOP (F6)`, or `🖱 START` when no hotkey is set.
+    /// Label for the start/stop autoclick button, e.g. `🖱 START (F6)` or `🖱 STOP (F6)`.
     pub fn autoclick_button_label(&self) -> String {
         let verb = if self.is_autoclicking() {
             "STOP"
         } else {
             "START"
         };
-        match self.key_autoclick {
-            Some(hotkey) => format!("🖱 {verb} ({hotkey})"),
-            None => format!("🖱 {verb}"),
+        format!("🖱 {verb} ({})", self.key_autoclick)
+    }
+
+    /// Label for the click-and-hold button, e.g. `HOLD (F7)` or `RELEASE (F7)`.
+    pub fn hold_button_label(&self) -> String {
+        let verb = if self.is_holding() { "RELEASE" } else { "HOLD" };
+        format!("{verb} ({})", self.key_hold)
+    }
+
+    pub const fn hotkey(&self, hotkey: Hotkey) -> Keycode {
+        match hotkey {
+            Hotkey::Autoclick => self.key_autoclick,
+            Hotkey::Hold => self.key_hold,
+            Hotkey::SetCoord => self.key_set_coord,
         }
     }
 
-    /// Label for the click-and-hold button, e.g. `HOLD (F7)`,
-    /// `RELEASE (F7)`, or `HOLD` when no hotkey is set.
-    pub fn hold_button_label(&self) -> String {
-        let verb = if self.is_holding() { "RELEASE" } else { "HOLD" };
-        match self.key_hold {
-            Some(hotkey) => format!("{verb} ({hotkey})"),
-            None => verb.to_string(),
+    /// What a keyboard key already does as a hotkey, if anything.
+    pub fn hotkey_on(&self, key: Key) -> Option<Hotkey> {
+        let is_on = |hotkey: &Hotkey| key_from_keycode(self.hotkey(*hotkey)) == Some(key);
+        Hotkey::ALL.into_iter().find(is_on)
+    }
+
+    /// What a key can't be used for `hotkey` for: another hotkey, or being the key to press.
+    pub fn other_use(&self, keycode: Keycode, hotkey: Hotkey) -> Option<&'static str> {
+        if key_from_keycode(keycode) == Some(self.click_key) {
+            return Some("the key to press");
         }
+        let mut others = Hotkey::ALL.into_iter().filter(|other| *other != hotkey);
+        let other = others.find(|other| self.hotkey(*other) == keycode)?;
+        Some(other.name())
+    }
+
+    pub const fn set_hotkey(&mut self, hotkey: Hotkey, keycode: Keycode) {
+        match hotkey {
+            Hotkey::Autoclick => self.key_autoclick = keycode,
+            Hotkey::Hold => self.key_hold = keycode,
+            Hotkey::SetCoord => self.key_set_coord = keycode,
+        }
+    }
+
+    /// Wait for a key to be pressed, either for a hotkey or to be the one that is clicked.
+    pub fn wait_for_key(&mut self, mode: InteractionMode) {
+        self.mode = mode;
+        self.refused_key = None;
     }
 
     /// Sanitize all numeric input strings in place: the time, amount, and

@@ -22,7 +22,7 @@ const ROW_HEIGHT: f32 = 19.0;
 const ROW_GAP: f32 = 1.0;
 
 /// A line of the main screen: a name, and its controls, which are only usable if `enabled`.
-fn row(ui: &mut Ui, name: &str, enabled: bool, controls: impl FnOnce(&mut Ui)) {
+pub fn row(ui: &mut Ui, name: &str, enabled: bool, controls: impl FnOnce(&mut Ui)) {
     let size = vec2(ui.available_width(), ROW_HEIGHT);
     ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
         ui.label(name);

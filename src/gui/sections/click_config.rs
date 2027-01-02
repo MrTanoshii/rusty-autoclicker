@@ -1,11 +1,11 @@
 use eframe::egui::{self, Context, Ui};
-use rdev::Button;
+use rdev::{Button, Key};
 
 use super::{number, number_in, row};
 use crate::{
     RustyAutoClickerApp,
     keys::{KEYS, key_name},
-    types::{ClickButton, ClickPosition, ClickType, InteractionMode},
+    types::{ClickButton, ClickPosition, ClickType, Hotkey, InteractionMode},
 };
 
 impl RustyAutoClickerApp {
@@ -79,7 +79,10 @@ impl RustyAutoClickerApp {
         let waiting = matches!(self.mode, InteractionMode::SettingClickKey);
         let selected = matches!(self.click_btn, ClickButton::Key(_));
         let text = if waiting {
-            "⌨ press a key".to_owned()
+            match self.refused_key {
+                Some(key) => format!("⌨ {key} is a hotkey"),
+                None => "⌨ press a key".to_owned(),
+            }
         } else {
             format!("⌨ {}", key_name(self.click_key))
         };
@@ -89,11 +92,11 @@ impl RustyAutoClickerApp {
 
         if button.clicked() {
             self.click_btn = ClickButton::Key(self.click_key);
-            self.mode = if waiting {
-                InteractionMode::Idle
+            if waiting {
+                self.mode = InteractionMode::Idle;
             } else {
-                InteractionMode::SettingClickKey
-            };
+                self.wait_for_key(InteractionMode::SettingClickKey);
+            }
             // Or Space and Enter would click this button again instead of being the new key
             button.surrender_focus();
         } else if waiting && !button.hovered() && ui.input(|input| input.pointer.any_pressed()) {
@@ -102,17 +105,23 @@ impl RustyAutoClickerApp {
 
         button.context_menu(|ui| {
             self.mode = InteractionMode::Idle;
+            let name_of = |key: Key, hotkey: Option<Hotkey>| match hotkey {
+                Some(hotkey) => format!("{} ({})", key_name(key), hotkey.name()),
+                None => key_name(key),
+            };
             egui::ScrollArea::vertical()
                 .max_height(180.0)
                 .show(ui, |ui| {
                     for key in KEYS {
-                        if ui
-                            .selectable_label(key == self.click_key, key_name(key))
-                            .clicked()
-                        {
-                            self.set_click_key(key);
-                            ui.close();
-                        }
+                        let hotkey = self.hotkey_on(key);
+                        ui.add_enabled_ui(hotkey.is_none(), |ui| {
+                            let is_current = key == self.click_key;
+                            let name = name_of(key, hotkey);
+                            if ui.selectable_label(is_current, name).clicked() {
+                                self.set_click_key(key);
+                                ui.close();
+                            }
+                        });
                     }
                 });
         });

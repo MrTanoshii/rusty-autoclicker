@@ -19,10 +19,28 @@ pub enum InteractionMode {
     Autoclicking,
     Holding,
     SettingCoord,
-    SettingAutoclickKey,
-    SettingSetCoordKey,
-    SettingHoldKey,
+    SettingHotkey(Hotkey),
     SettingClickKey,
+}
+
+/// What a hotkey does.
+#[derive(PartialEq, Eq, Debug, Copy, Clone)]
+pub enum Hotkey {
+    Autoclick,
+    Hold,
+    SetCoord,
+}
+
+impl Hotkey {
+    pub const ALL: [Self; 3] = [Self::Autoclick, Self::Hold, Self::SetCoord];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Autoclick => "START / STOP",
+            Self::Hold => "HOLD / RELEASE",
+            Self::SetCoord => "Set Coords",
+        }
+    }
 }
 
 #[derive(PartialEq, Copy, Clone)]

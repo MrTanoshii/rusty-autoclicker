@@ -119,27 +119,18 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Close the hotkeys or options window once Escape is pressed and then
-    /// released, but only while the app is idle.
-    fn handle_window_escape(&mut self, keys: &[Keycode]) {
-        if !self.is_window_open() {
-            return;
-        }
-        if keys.contains(&Keycode::Escape) {
-            self.key_pressed_esc = true;
-        } else if self.key_pressed_esc {
-            // Close only if app is not busy
-            if self.is_idle() {
-                self.hotkey_window_open = false;
-                self.options_window_open = false;
-            }
-            self.key_pressed_esc = false;
+    /// Close the hotkeys or options window when Escape is pressed, but only while the app is idle:
+    /// while it waits for a key, Escape cancels that.
+    fn handle_window_escape(&mut self, pressed: Option<Keycode>) {
+        if pressed == Some(Keycode::Escape) && self.is_idle() {
+            self.hotkey_window_open = false;
+            self.options_window_open = false;
         }
     }
 
     /// Toggle autoclicking when the configured hotkey is pressed and released.
     fn handle_autoclick_toggle(&mut self, keys: &[Keycode]) {
-        if self.key_autoclick.is_some() && keys.contains(&self.key_autoclick.unwrap()) {
+        if keys.contains(&self.key_autoclick) {
             self.key_pressed_autoclick = true;
         } else if self.key_pressed_autoclick {
             self.key_pressed_autoclick = false;
@@ -155,7 +146,7 @@ impl RustyAutoClickerApp {
     /// Toggle click-and-hold when the configured hotkey is pressed and released:
     /// press the selected button down, then release it on the next press.
     fn handle_hold_toggle(&mut self, keys: &[Keycode]) {
-        if self.key_hold.is_some() && keys.contains(&self.key_hold.unwrap()) {
+        if keys.contains(&self.key_hold) {
             self.key_pressed_hold = true;
         } else if self.key_pressed_hold {
             self.key_pressed_hold = false;
@@ -218,40 +209,41 @@ impl RustyAutoClickerApp {
         true
     }
 
-    /// Record the next released key into `target_key`, clearing `target_flag`.
-    /// An associated function so the two disjoint `&mut` fields can be borrowed
-    /// from `self` at the call site.
-    fn capture_key(
-        target_key: &mut Option<Keycode>,
-        mode: &mut InteractionMode,
-        last_keys: Option<&[Keycode]>,
-        keys: &[Keycode],
-    ) {
-        let Some(last_keys) = last_keys else {
+    /// Take the next key that is pressed for whatever waits for one. Escape cancels. A key that
+    /// already has another use is refused, and so is one that `rdev` can't press.
+    fn capture_key(&mut self, pressed: Option<Keycode>) {
+        let waits = matches!(
+            self.mode,
+            InteractionMode::SettingHotkey(_) | InteractionMode::SettingClickKey
+        );
+        let Some(keycode) = pressed.filter(|_| waits) else {
             return;
         };
-        for pressed_key in last_keys {
-            if !keys.contains(pressed_key) {
-                *target_key = Some(*pressed_key);
-                *mode = InteractionMode::Idle;
-                break;
-            }
-        }
-    }
-
-    /// Take the next key that is pressed as the one to click, Escape cancels. A key that `rdev`
-    /// can't press is ignored.
-    fn capture_click_key(&mut self, keys: &[Keycode]) {
-        let before = self.keys_pressed.as_deref().unwrap_or_default();
-        match newly_pressed(before, keys) {
-            Some(Keycode::Escape) => self.mode = InteractionMode::Idle,
-            Some(keycode) => {
-                if let Some(key) = key_from_keycode(keycode) {
-                    self.set_click_key(key);
-                    self.mode = InteractionMode::Idle;
+        let is_taken = match self.mode {
+            _ if keycode == Keycode::Escape => false,
+            InteractionMode::SettingHotkey(hotkey) => {
+                let is_taken = self.other_use(keycode, hotkey).is_some();
+                if !is_taken {
+                    self.set_hotkey(hotkey, keycode);
                 }
+                is_taken
             }
-            None => (),
+            InteractionMode::SettingClickKey => {
+                let Some(key) = key_from_keycode(keycode) else {
+                    return;
+                };
+                let is_taken = self.hotkey_on(key).is_some();
+                if !is_taken {
+                    self.set_click_key(key);
+                }
+                is_taken
+            }
+            _ => return,
+        };
+        if is_taken {
+            self.refused_key = Some(keycode);
+        } else {
+            self.mode = InteractionMode::Idle;
         }
     }
 
@@ -267,21 +259,8 @@ impl RustyAutoClickerApp {
         self.click_y_str = mouse.coords.1.to_string();
 
         // Stop if mouse left click
-        if mouse.button_pressed[1]
-            || (self.key_set_coord.is_some() && keys.contains(&self.key_set_coord.unwrap()))
-        {
+        if mouse.button_pressed[1] || keys.contains(&self.key_set_coord) {
             self.exit_coordinate_setting(ctx);
-        }
-    }
-
-    /// Force the hotkeys window open while either hotkey is unset.
-    fn ensure_hotkey_window(&mut self) {
-        if !self.hotkey_window_open
-            && (self.key_autoclick.is_none()
-                || self.key_set_coord.is_none()
-                || self.key_hold.is_none())
-        {
-            self.hotkey_window_open = true;
         }
     }
 }
@@ -326,7 +305,8 @@ impl eframe::App for RustyAutoClickerApp {
         let click_amount = self.parsed_click_amount();
         let click_coord = self.parsed_click_coord();
 
-        self.handle_window_escape(&keys);
+        let pressed = newly_pressed(self.keys_pressed.as_deref().unwrap_or_default(), &keys);
+        self.handle_window_escape(pressed);
 
         // Before the toggles, which may move the mouse right away
         self.update_move_origin(frame);
@@ -347,44 +327,15 @@ impl eframe::App for RustyAutoClickerApp {
             click_coord,
             mouse.coords,
         ) {
-            if matches!(self.mode, InteractionMode::SettingAutoclickKey)
-                && self.keys_pressed.is_some()
-            {
-                Self::capture_key(
-                    &mut self.key_autoclick,
-                    &mut self.mode,
-                    self.keys_pressed.as_deref(),
-                    &keys,
-                );
-            } else if matches!(self.mode, InteractionMode::SettingSetCoordKey)
-                && self.keys_pressed.is_some()
-            {
-                Self::capture_key(
-                    &mut self.key_set_coord,
-                    &mut self.mode,
-                    self.keys_pressed.as_deref(),
-                    &keys,
-                );
-            } else if matches!(self.mode, InteractionMode::SettingHoldKey)
-                && self.keys_pressed.is_some()
-            {
-                Self::capture_key(
-                    &mut self.key_hold,
-                    &mut self.mode,
-                    self.keys_pressed.as_deref(),
-                    &keys,
-                );
-            } else if matches!(self.mode, InteractionMode::SettingClickKey) {
-                self.capture_click_key(&keys);
-            } else if matches!(self.mode, InteractionMode::SettingCoord) {
+            if matches!(self.mode, InteractionMode::SettingCoord) {
                 self.update_coordinate_setting(ctx, &mouse, &keys);
+            } else {
+                self.capture_key(pressed);
             }
         }
 
         // Save state of pressed keys
         self.keys_pressed = Some(keys.clone());
-
-        self.ensure_hotkey_window();
 
         // Keep updating frame
         ctx.request_repaint();
@@ -432,7 +383,7 @@ impl eframe::App for RustyAutoClickerApp {
                             ui.separator();
                             ui.label(format!(
                                 " Set with \"{:}\" / \"L Click\"",
-                                self.key_set_coord.unwrap()
+                                self.key_set_coord
                             ));
                         });
                     });
@@ -459,5 +410,82 @@ impl eframe::App for RustyAutoClickerApp {
         if self.options_window_open {
             self.show_options_window(&ctx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::mem::ManuallyDrop;
+
+    use eframe::CreationContext;
+    use rdev::Key;
+
+    use super::*;
+    use crate::types::{ClickButton, Hotkey};
+
+    /// Never dropped: that calls `release_pressed`, which tests must not do
+    fn app() -> ManuallyDrop<RustyAutoClickerApp> {
+        let context = CreationContext::_new_kittest(egui::Context::default());
+        ManuallyDrop::new(RustyAutoClickerApp::new(&context))
+    }
+
+    #[test]
+    fn a_hotkey_changes_to_the_pressed_key() {
+        let mut app = app();
+        app.wait_for_key(InteractionMode::SettingHotkey(Hotkey::Hold));
+        app.capture_key(None);
+        assert_eq!(app.mode, InteractionMode::SettingHotkey(Hotkey::Hold));
+        app.capture_key(Some(Keycode::F9));
+        assert_eq!(
+            (app.key_hold, app.mode),
+            (Keycode::F9, InteractionMode::Idle)
+        );
+    }
+
+    #[test]
+    fn escape_keeps_the_old_key() {
+        let mut app = app();
+        for mode in [
+            InteractionMode::SettingHotkey(Hotkey::Autoclick),
+            InteractionMode::SettingClickKey,
+        ] {
+            app.wait_for_key(mode);
+            app.capture_key(Some(Keycode::Escape));
+            assert_eq!(app.mode, InteractionMode::Idle);
+        }
+        assert_eq!(app.key_autoclick, Keycode::F6);
+        assert_eq!(app.click_key, Key::Space);
+    }
+
+    #[test]
+    fn a_key_with_another_use_is_refused() {
+        let mut app = app();
+        app.wait_for_key(InteractionMode::SettingHotkey(Hotkey::Autoclick));
+        for taken in [Keycode::F7, Keycode::F8, Keycode::Space] {
+            app.capture_key(Some(taken));
+            assert_eq!(app.refused_key, Some(taken));
+            assert_ne!(app.mode, InteractionMode::Idle);
+        }
+        // Its own key is no clash
+        app.capture_key(Some(Keycode::F6));
+        assert_eq!(app.mode, InteractionMode::Idle);
+
+        app.wait_for_key(InteractionMode::SettingClickKey);
+        app.capture_key(Some(Keycode::F6));
+        assert_eq!(app.click_btn, ClickButton::Mouse(rdev::Button::Left));
+        app.capture_key(Some(Keycode::Q));
+        assert_eq!(app.click_btn, ClickButton::Key(Key::KeyQ));
+    }
+
+    #[test]
+    fn keys_pressed_during_a_run_or_hold_change_nothing() {
+        let mut app = app();
+        for mode in [InteractionMode::Autoclicking, InteractionMode::Holding] {
+            app.mode = mode;
+            app.capture_key(Some(Keycode::Escape));
+            app.capture_key(Some(Keycode::Q));
+            assert_eq!(app.mode, mode);
+        }
+        assert_eq!(app.click_key, Key::Space);
     }
 }

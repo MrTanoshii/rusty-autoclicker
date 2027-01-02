@@ -1,90 +1,61 @@
 use eframe::egui::{self, Context};
 
-use crate::{RustyAutoClickerApp, types::InteractionMode};
+use super::sections::row;
+use crate::{
+    RustyAutoClickerApp,
+    types::{Hotkey, InteractionMode},
+};
 
 impl RustyAutoClickerApp {
+    /// The hotkeys, one per line as on the main screen: click one, then press the new key.
     pub fn show_hotkeys_window(&mut self, ctx: &Context) {
-        let idle = self.is_idle();
+        let mut open = self.hotkey_window_open;
         egui::Window::new("Hotkeys")
-            .fixed_size(egui::vec2(274f32, 150f32)) // includes the frame, 7 px on each side
+            .fixed_size(egui::vec2(300f32, 120f32))
             .anchor(egui::Align2::CENTER_CENTER, [0f32, 0f32])
             .collapsible(false)
-            .open(&mut self.hotkey_window_open)
+            .open(&mut open)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_sized(
-                            [120.0f32, 32.0f32],
-                            egui::widgets::Button::new("Start/Stop"),
-                        )
-                        .clicked()
-                    {
-                        // Allow keybind only if app is not busy
-                        if idle {
-                            self.mode = InteractionMode::SettingAutoclickKey;
-                            self.key_autoclick = None;
-                        }
-                    };
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        ui.disable();
-                        let text: String = if let Some(pressed_keys) = self.key_autoclick {
-                            format!("{:}", pressed_keys)
-                        } else {
-                            "PRESS ANY KEY".to_string()
+                let mut note = "Click a key to change it".to_owned();
+                for hotkey in Hotkey::ALL {
+                    let waiting = self.mode == InteractionMode::SettingHotkey(hotkey);
+                    let text = if waiting {
+                        note = match self.refused_key {
+                            Some(key) => {
+                                let other = self.other_use(key, hotkey).unwrap_or_default();
+                                format!("{key} is already {other}")
+                            }
+                            None => "Escape cancels".to_owned(),
                         };
-                        ui.add_sized([130.0f32, 32.0f32], egui::widgets::Button::new(text));
-                    });
-                });
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_sized(
-                            [120.0f32, 32.0f32],
-                            egui::widgets::Button::new("Confirm Coords"),
-                        )
-                        .on_hover_text("Note: L Click cannot be changed")
-                        .clicked()
-                    {
-                        // Allow keybind only if app is not busy
-                        if idle {
-                            self.key_set_coord = None;
-                            self.mode = InteractionMode::SettingSetCoordKey;
-                        }
+                        "press a key".to_owned()
+                    } else {
+                        self.hotkey(hotkey).to_string()
                     };
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        ui.disable();
-                        let text: String = if let Some(pressed_keys) = self.key_set_coord {
-                            format!("{:} / L Click", pressed_keys)
-                        } else {
-                            "PRESS ANY KEY".to_string()
-                        };
-                        ui.add_sized([130.0f32, 32.0f32], egui::widgets::Button::new(text));
-                    });
-                });
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_sized(
-                            [120.0f32, 32.0f32],
-                            egui::widgets::Button::new("Click & Hold"),
-                        )
-                        .clicked()
-                    {
-                        // Allow keybind only if app is not busy
-                        if idle {
-                            self.key_hold = None;
-                            self.mode = InteractionMode::SettingHoldKey;
+                    row(ui, hotkey.name(), true, |ui| {
+                        let button = egui::Button::new(text).selected(waiting);
+                        let button = ui.add(button.min_size(egui::vec2(100.0, 0.0)));
+                        if button.clicked() {
+                            if waiting {
+                                self.mode = InteractionMode::Idle;
+                            } else {
+                                self.wait_for_key(InteractionMode::SettingHotkey(hotkey));
+                            }
+                            // Or Space and Enter would click it again instead of being the new key
+                            button.surrender_focus();
+                        } else if waiting
+                            && !button.hovered()
+                            && ui.input(|input| input.pointer.any_pressed())
+                        {
+                            self.mode = InteractionMode::Idle;
                         }
-                    };
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        ui.disable();
-                        let text: String = if let Some(pressed_keys) = self.key_hold {
-                            format!("{:}", pressed_keys)
-                        } else {
-                            "PRESS ANY KEY".to_string()
-                        };
-                        ui.add_sized([130.0f32, 32.0f32], egui::widgets::Button::new(text));
                     });
-                });
+                }
+                ui.label(note);
             });
+        if !open && matches!(self.mode, InteractionMode::SettingHotkey(_)) {
+            self.mode = InteractionMode::Idle;
+        }
+        self.hotkey_window_open = open;
     }
 
     pub fn show_options_window(&mut self, ctx: &Context) {

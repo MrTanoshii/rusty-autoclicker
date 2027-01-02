@@ -79,6 +79,6 @@ pub const CORNER_SIZE: i32 = 3; // how close to both edges the mouse has to be
 pub const MONITORS_REFRESH_MS: u64 = 1000; // how often the monitor layout is read while idle
 
 // Hotkeys
-pub const HOTKEY_AUTOCLICK: Option<Keycode> = Some(Keycode::F6);
-pub const HOTKEY_SET_COORD: Option<Keycode> = Some(Keycode::Escape);
-pub const HOTKEY_HOLD: Option<Keycode> = Some(Keycode::F7);
+pub const HOTKEY_AUTOCLICK: Keycode = Keycode::F6;
+pub const HOTKEY_HOLD: Keycode = Keycode::F7;
+pub const HOTKEY_SET_COORD: Keycode = Keycode::F8;

@@ -12,7 +12,7 @@
 //! - The window's size and position are not saved: "Set Coords" shrinks and moves the window, and
 //!   quitting during it would bring the app back like that.
 //! - Hotkeys are saved by name, as `device_query` has no support for `serde`. A hotkey that is
-//!   unset or unknown comes back as the default.
+//!   unset, unknown or already used comes back as the default.
 
 use device_query::Keycode;
 use eframe::Storage;
@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     defines::*,
+    keys::key_from_keycode,
     types::{AppMode, ClickButton, ClickPosition, ClickType},
 };
 
@@ -94,9 +95,40 @@ impl Default for Setup {
             click_key: Key::Space,
             click_type: ClickType::Single,
             click_position: ClickPosition::Mouse,
-            key_autoclick: HOTKEY_AUTOCLICK,
-            key_set_coord: HOTKEY_SET_COORD,
-            key_hold: HOTKEY_HOLD,
+            key_autoclick: Some(HOTKEY_AUTOCLICK),
+            key_set_coord: Some(HOTKEY_SET_COORD),
+            key_hold: Some(HOTKEY_HOLD),
+        }
+    }
+}
+
+impl Setup {
+    /// Make the keys usable together: older versions allowed the same key twice, and Escape,
+    /// which now cancels.
+    fn repair_keys(&mut self) {
+        let mut taken = vec![Keycode::Escape];
+        for (key, default) in [
+            (&mut self.key_autoclick, HOTKEY_AUTOCLICK),
+            (&mut self.key_hold, HOTKEY_HOLD),
+            (&mut self.key_set_coord, HOTKEY_SET_COORD),
+        ] {
+            let defaults = [default, HOTKEY_AUTOCLICK, HOTKEY_HOLD, HOTKEY_SET_COORD];
+            let mut wanted = key.iter().copied().chain(defaults);
+            *key = wanted.find(|key| !taken.contains(key));
+            taken.extend(*key);
+        }
+
+        let is_free = |key: &Key| {
+            !taken[1..]
+                .iter()
+                .any(|h| key_from_keycode(*h) == Some(*key))
+        };
+        if !is_free(&self.click_key) {
+            let mut others = [Key::Space, Key::Return, Key::KeyA, Key::KeyB].into_iter();
+            self.click_key = others.find(is_free).unwrap_or(Key::Space);
+            if let ClickButton::Key(_) = self.click_btn {
+                self.click_btn = ClickButton::Key(self.click_key);
+            }
         }
     }
 }
@@ -127,13 +159,11 @@ pub fn load(storage: &dyn Storage) -> (Settings, Setup) {
     } else {
         Setup::default()
     };
-    setup.key_autoclick = setup.key_autoclick.or(HOTKEY_AUTOCLICK);
-    setup.key_set_coord = setup.key_set_coord.or(HOTKEY_SET_COORD);
-    setup.key_hold = setup.key_hold.or(HOTKEY_HOLD);
     // Saved before the key had a place of its own
     if let ClickButton::Key(key) = setup.click_btn {
         setup.click_key = key;
     }
+    setup.repair_keys();
     (settings, setup)
 }
 
@@ -233,8 +263,35 @@ mod tests {
         store(&mut storage, &Settings::default(), &setup);
 
         let (_, loaded) = load(&storage);
-        assert_eq!(loaded.key_autoclick, HOTKEY_AUTOCLICK);
+        assert_eq!(loaded.key_autoclick, Some(HOTKEY_AUTOCLICK));
         assert_eq!(loaded.key_hold, setup.key_hold);
+    }
+
+    #[test]
+    fn hotkeys_from_older_versions_are_made_usable() {
+        let loaded = |keys: [Keycode; 3], click_key| {
+            let setup = Setup {
+                key_autoclick: Some(keys[0]),
+                key_hold: Some(keys[1]),
+                key_set_coord: Some(keys[2]),
+                click_btn: ClickButton::Key(click_key),
+                ..Default::default()
+            };
+            let mut storage = MemoryStorage::default();
+            store(&mut storage, &Settings::default(), &setup);
+            let (_, setup) = load(&storage);
+            let keys = [setup.key_autoclick, setup.key_hold, setup.key_set_coord];
+            (keys.map(Option::unwrap), setup.click_btn)
+        };
+        use Keycode::{Escape, F6, F7, F8, F9};
+        let space = ClickButton::Key(Key::Space);
+
+        // The old defaults: Escape confirmed the coordinates
+        assert_eq!(loaded([F6, F7, Escape], Key::Space), ([F6, F7, F8], space));
+        assert_eq!(loaded([F6, F8, Escape], Key::Space), ([F6, F8, F7], space));
+        assert_eq!(loaded([F9, F9, F9], Key::Space), ([F9, F7, F8], space));
+        // The pressed key would have started and stopped the run
+        assert_eq!(loaded([F9, F7, F8], Key::F9), ([F9, F7, F8], space));
     }
 
     #[test]

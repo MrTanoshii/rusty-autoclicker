@@ -29,7 +29,7 @@ use crate::{
     RustyAutoClickerApp,
     app::Devices,
     defines::{WINDOW_HEIGHT, WINDOW_WIDTH},
-    types::{AppMode, ClickButton, ClickPosition, InteractionMode},
+    types::{AppMode, ClickButton, ClickPosition, Hotkey, InteractionMode},
 };
 
 const WINDOW: (f32, f32) = (WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -43,7 +43,7 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 16] = [
+const SCREENS: [Screen; 18] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
         app.devices = Devices::Refused;
@@ -67,8 +67,17 @@ const SCREENS: [Screen; 16] = [
     ("hotkeys", WINDOW, |app| app.hotkey_window_open = true),
     ("waiting-for-key", WINDOW, |app| {
         app.hotkey_window_open = true;
-        app.mode = InteractionMode::SettingAutoclickKey;
-        app.key_autoclick = None;
+        app.wait_for_key(InteractionMode::SettingHotkey(Hotkey::Autoclick));
+    }),
+    ("key-taken", WINDOW, |app| {
+        app.hotkey_window_open = true;
+        app.wait_for_key(InteractionMode::SettingHotkey(Hotkey::Autoclick));
+        app.refused_key = Some(Keycode::F7);
+    }),
+    ("click-key-taken", WINDOW, |app| {
+        app.click_btn = ClickButton::Key(Key::Space);
+        app.wait_for_key(InteractionMode::SettingClickKey);
+        app.refused_key = Some(Keycode::F7);
     }),
     ("options", WINDOW, |app| app.options_window_open = true),
     ("options-reset", WINDOW, |app| {
