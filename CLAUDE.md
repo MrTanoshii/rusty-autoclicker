@@ -70,9 +70,10 @@ cargo test
 |---|---|
 | `src/app.rs` | app state, reading the input fields, and starting and stopping clicks, holds and coordinate setting |
 | `src/gui/mod.rs` | the per-frame loop: reads input, handles hotkeys, decides when to click |
-| `src/gui/sections/`, `src/gui/windows.rs` | the widgets |
+| `src/gui/sections/`, `src/gui/windows.rs` | the widgets; the header of `src/gui/sections/mod.rs` explains the layout |
 | `src/gui/screenshots.rs` | draws each screen into an image file, without opening the app |
 | `src/utils.rs` | input sanitizing, and the only code that sends real input |
+| `src/keys.rs` | the keyboard keys: their names, and matching the keys that are read to those that are pressed |
 | `src/settings.rs` | the options and what is remembered between runs; its header explains what is saved |
 | `src/humanlike.rs` | the pure movement and hold-time models; its header explains the maths |
 | `assets/icon-fonts/` | the fonts that draw the icons in labels, and the script that builds them; its README covers both |

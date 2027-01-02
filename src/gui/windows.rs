@@ -95,13 +95,6 @@ impl RustyAutoClickerApp {
             .collapsible(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                if ui
-                    .checkbox(&mut self.settings.always_on_top, "Always on top")
-                    .on_hover_text("Keep this window above others. Has no effect on Wayland")
-                    .changed()
-                {
-                    self.apply_window_level(ctx);
-                }
                 ui.checkbox(
                     &mut self.settings.remember_setup,
                     "Remember values and hotkeys",
@@ -109,25 +102,7 @@ impl RustyAutoClickerApp {
                 .on_hover_text(
                     "Start with the values and hotkeys from last time. These options are always remembered",
                 );
-                ui.checkbox(
-                    &mut self.settings.corner_stop,
-                    "Stop when the mouse is in a corner",
-                )
-                .on_hover_text(
-                    "Push the mouse into a corner of the screen to stop clicking or holding.\n\
-                     With \"Coords\" and a short interval, the clicks may pull the mouse back first",
-                );
                 ui.checkbox(&mut self.settings.show_info, "Show mouse and key info");
-                ui.horizontal(|ui| {
-                    ui.label("Start delay")
-                        .on_hover_text("Wait this long after START. Does not apply to HOLD");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.settings.start_delay_str)
-                            .desired_width(40.0f32)
-                            .hint_text("0"),
-                    );
-                    ui.label("sec");
-                });
                 ui.separator();
                 ui.horizontal(|ui| {
                     if !self.confirming_reset {

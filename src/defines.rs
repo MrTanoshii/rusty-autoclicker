@@ -24,8 +24,8 @@ pub const ICON_FONTS: [(&str, &[u8], f32); 2] = [
 ];
 
 // dimensions of main window
-pub const WINDOW_WIDTH: f32 = 550.0;
-pub const WINDOW_HEIGHT: f32 = 311.0;
+pub const WINDOW_WIDTH: f32 = 440.0;
+pub const WINDOW_HEIGHT: f32 = 258.0;
 
 // pause between the two clicks of a double click
 pub const DURATION_DOUBLE_CLICK_MIN: u64 = 30;

@@ -7,6 +7,7 @@ use crate::{
     RustyAutoClickerApp,
     app::Devices,
     defines::MONITORS_REFRESH_MS,
+    keys::{key_from_keycode, newly_pressed},
     settings,
     types::{ClickInfo, ClickPosition, InteractionMode},
     utils::{MonitorArea, autoclick, click_due, desktop_origin, in_screen_corner, set_move_origin},
@@ -238,6 +239,22 @@ impl RustyAutoClickerApp {
         }
     }
 
+    /// Take the next key that is pressed as the one to click, Escape cancels. A key that `rdev`
+    /// can't press is ignored.
+    fn capture_click_key(&mut self, keys: &[Keycode]) {
+        let before = self.keys_pressed.as_deref().unwrap_or_default();
+        match newly_pressed(before, keys) {
+            Some(Keycode::Escape) => self.mode = InteractionMode::Idle,
+            Some(keycode) => {
+                if let Some(key) = key_from_keycode(keycode) {
+                    self.set_click_key(key);
+                    self.mode = InteractionMode::Idle;
+                }
+            }
+            None => (),
+        }
+    }
+
     /// Track the cursor while setting coordinates, exiting on a left-click or the
     /// configured confirm key.
     fn update_coordinate_setting(
@@ -357,6 +374,8 @@ impl eframe::App for RustyAutoClickerApp {
                     self.keys_pressed.as_deref(),
                     &keys,
                 );
+            } else if matches!(self.mode, InteractionMode::SettingClickKey) {
+                self.capture_click_key(&keys);
             } else if matches!(self.mode, InteractionMode::SettingCoord) {
                 self.update_coordinate_setting(ctx, &mouse, &keys);
             }
@@ -426,25 +445,9 @@ impl eframe::App for RustyAutoClickerApp {
             self.show_topbar(ui);
             self.show_bottombar(ui);
 
-            let click_amount = self.parsed_click_amount();
-
             egui::CentralPanel::default().show(ui, |ui| {
-                // The central panel the region left after adding TopPanel's and SidePanel's
-                self.show_click_interval(ui);
-                ui.separator();
-                self.show_buttons(ui);
-                ui.separator();
-                self.show_click_type(ui);
-                ui.separator();
-                self.show_click_amount(ui, click_amount);
-                ui.separator();
-                self.show_click_position(ui, &ctx);
-                ui.separator();
-                if self.settings.show_info {
-                    self.show_infos(ui, &self.mouse, self.keys_pressed.as_deref().unwrap_or(&[]));
-                    ui.separator();
-                }
-                self.show_autoclicker(ui);
+                self.show_settings(ui, &ctx);
+                self.show_start_and_hold(ui);
             });
         }
 

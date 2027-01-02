@@ -9,6 +9,7 @@ mod app;
 mod defines;
 mod gui;
 mod humanlike;
+mod keys;
 mod settings;
 mod types;
 mod utils;

@@ -29,7 +29,7 @@ use crate::{
     RustyAutoClickerApp,
     app::Devices,
     defines::{WINDOW_HEIGHT, WINDOW_WIDTH},
-    types::{AppMode, ClickButton, InteractionMode},
+    types::{AppMode, ClickButton, ClickPosition, InteractionMode},
 };
 
 const WINDOW: (f32, f32) = (WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -43,17 +43,25 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 14] = [
+const SCREENS: [Screen; 16] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
         app.devices = Devices::Refused;
     }),
-    ("humanlike", WINDOW, |app| app.app_mode = AppMode::Humanlike),
+    ("humanlike", WINDOW, |app| {
+        app.app_mode = AppMode::Humanlike;
+        app.click_position = ClickPosition::Coord;
+    }),
     ("keyboard", WINDOW, |app| {
         app.click_btn = ClickButton::Key(Key::Space);
     }),
+    ("waiting-for-click-key", WINDOW, |app| {
+        app.click_btn = ClickButton::Key(Key::Space);
+        app.mode = InteractionMode::SettingClickKey;
+    }),
     ("no-info", WINDOW, |app| app.settings.show_info = false),
     ("keys-pressed", WINDOW, |app| {
+        app.mouse.button_pressed = vec![false, true, false, true];
         app.keys_pressed = Some(vec![Keycode::LShift, Keycode::A]);
     }),
     ("hotkeys", WINDOW, |app| app.hotkey_window_open = true),
@@ -71,13 +79,15 @@ const SCREENS: [Screen; 14] = [
         app.mode = InteractionMode::SettingCoord;
     }),
     ("running", WINDOW, |app| {
-        app.click_amount_str = "5".to_owned();
+        app.click_amount_str = "50".to_owned();
         app.start_autoclick(false);
+        app.click_counter = 12;
     }),
     ("start-delay", WINDOW, |app| {
         app.settings.start_delay_str = "5".to_owned();
         app.start_autoclick(false);
     }),
+    ("waiting-for-mouse", WINDOW, |app| app.start_autoclick(true)),
     // Not `start_hold`, which presses the button
     ("holding", WINDOW, |app| app.mode = InteractionMode::Holding),
 ];

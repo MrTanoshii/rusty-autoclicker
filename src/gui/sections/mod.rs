@@ -1,15 +1,62 @@
-use device_query::{Keycode, MouseState};
-use eframe::egui;
+//! The widgets of the main screen.
+//!
+//! # Design decisions
+//!
+//! - One setting per line, with its name on the left and its controls on the right, in the order
+//!   of a run: what to click, when, where. Everything that affects a run is here and not in a
+//!   menu, and lines never come and go: what doesn't apply is disabled.
+//! - The controls of a line are laid out from left to right and then pushed to the right, rather
+//!   than laid out from the right: Tab moves in the order they are added.
+//! - The big buttons also show what is going on, as the window is mostly looked at from another one.
 
-use crate::{RustyAutoClickerApp, app::Devices, types::InteractionMode};
+use eframe::egui::{self, Align, Layout, Response, Ui, vec2};
+
+use crate::{RustyAutoClickerApp, app::Devices};
 
 mod bars;
 mod buttons;
 mod click_config;
 
+const ROW_HEIGHT: f32 = 19.0;
+/// Space around the line below a row
+const ROW_GAP: f32 = 1.0;
+
+/// A line of the main screen: a name, and its controls, which are only usable if `enabled`.
+fn row(ui: &mut Ui, name: &str, enabled: bool, controls: impl FnOnce(&mut Ui)) {
+    let size = vec2(ui.available_width(), ROW_HEIGHT);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.label(name);
+
+        // How wide the controls are is only known once they are drawn, so use the last width
+        let width_id = ui.scope_id().with(name);
+        let last_width: Option<f32> = ui.data(|data| data.get_temp(width_id));
+        ui.add_space((ui.available_width() - last_width.unwrap_or_default()).max(0.0));
+        let drawn = ui.add_enabled_ui(enabled, |ui| ui.horizontal(controls));
+        let width = drawn.response.rect.width();
+        if last_width != Some(width) {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
+        }
+    });
+    ui.add(egui::Separator::default().spacing(ROW_GAP));
+}
+
+/// A text field for a number.
+fn number(ui: &mut Ui, text: &mut String, width: f32) -> Response {
+    let field = egui::TextEdit::singleline(text).desired_width(width);
+    ui.add(field.hint_text("0"))
+}
+
+/// A number with its unit behind it, which is also its name for screen readers.
+fn number_in(ui: &mut Ui, text: &mut String, width: f32, unit: &str) {
+    let field = number(ui, text, width);
+    let unit = ui.label(unit);
+    field.labelled_by(unit.id);
+}
+
 impl RustyAutoClickerApp {
     /// Shown instead of everything else while the system refuses access to the mouse and keyboard.
-    pub fn show_access_refused(&mut self, ui: &mut egui::Ui) {
+    pub fn show_access_refused(&mut self, ui: &mut Ui) {
         let text = if cfg!(target_os = "macos") {
             "Rusty AutoClicker needs your permission to read hotkeys and to click.\n\n\
              In System Settings > Privacy & Security, allow it under both \
@@ -27,78 +74,74 @@ impl RustyAutoClickerApp {
             }
         });
     }
+}
 
-    pub fn show_infos(&self, ui: &mut egui::Ui, mouse: &MouseState, keys: &[Keycode]) {
-        let mouse_txt = format!("Mouse position: {:?}", mouse.coords);
-        ui.label(mouse_txt);
+#[cfg(test)]
+mod tests {
+    use std::mem::ManuallyDrop;
 
-        let buttons_pressed = mouse
-            .button_pressed
-            .iter()
-            .enumerate()
-            .skip(1)
-            .filter(|(_, pressed)| **pressed)
-            .map(|(button_number, _)| match button_number {
-                1 => "Left".to_string(),
-                2 => "Right".to_string(),
-                3 => "Middle".to_string(),
-                n => n.to_string(),
-            })
-            .collect::<Vec<String>>();
-        ui.label(format!("Mouse pressed: [{}]", buttons_pressed.join(", ")));
+    use eframe::CreationContext;
 
-        let key_txt = format!("Key pressed: {keys:?}");
-        ui.label(key_txt);
-    }
+    use super::*;
+    use crate::defines::{WINDOW_HEIGHT, WINDOW_WIDTH};
 
-    pub fn show_autoclicker(&mut self, ui: &mut egui::Ui) {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-            // Allocate a fixed-width region for the button pair so the centered
-            // parent layout centers the whole group (a plain `horizontal` would
-            // fill the full width and left-align its content).
-            let button_size = egui::vec2(120.0f32, 38.0f32);
-            let group_width = button_size.x * 2.0 + ui.spacing().item_spacing.x;
+    #[test]
+    fn tab_moves_in_reading_order() {
+        let ctx = egui::Context::default();
+        // Never dropped: that calls `release_pressed`, which tests must not do
+        let mut app = ManuallyDrop::new(RustyAutoClickerApp::new(&CreationContext::_new_kittest(
+            ctx.clone(),
+        )));
+        let screen = vec2(WINDOW_WIDTH, WINDOW_HEIGHT);
+        let mut draw = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen)),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    app.show_settings(ui, &ctx);
+                    app.show_start_and_hold(ui);
+                });
+            });
+            output.textures_delta.clear(); // or egui complains that it wasn't drawn
+            let focused = ctx.memory(|memory| memory.focused());
+            focused.and_then(|id| ctx.read_response(id)).map(|r| r.rect)
+        };
+        for _ in 0..3 {
+            draw(Vec::new());
+        }
 
-            ui.allocate_ui_with_layout(
-                egui::vec2(group_width, button_size.y),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    // Autoclick start/stop: disabled while holding or another window is open
-                    let autoclick_enabled = !self.is_window_open() && !self.is_holding();
-                    if ui
-                        .add_enabled(
-                            autoclick_enabled,
-                            egui::widgets::Button::new(self.autoclick_button_label())
-                                .min_size(button_size),
-                        )
-                        .clicked()
-                    {
-                        if self.is_autoclicking() {
-                            self.mode = InteractionMode::Idle;
-                        } else {
-                            // Start autoclick, first click is delayed
-                            self.start_autoclick(true);
-                        }
-                    }
+        let mut visited: Vec<egui::Rect> = Vec::new();
+        for _ in 0..40 {
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            draw(vec![tab]);
+            let Some(rect) = draw(Vec::new()) else {
+                continue;
+            };
+            if visited.first() == Some(&rect) {
+                break; // back at the start
+            }
+            visited.push(rect);
+        }
 
-                    // Click & hold: disabled while autoclicking or another window is open
-                    let hold_enabled = !self.is_window_open() && !self.is_autoclicking();
-                    if ui
-                        .add_enabled(
-                            hold_enabled,
-                            egui::widgets::Button::new(self.hold_button_label())
-                                .min_size(button_size),
-                        )
-                        .clicked()
-                    {
-                        if self.is_holding() {
-                            self.stop_hold();
-                        } else {
-                            self.start_hold(true);
-                        }
-                    }
-                },
-            );
-        });
+        assert!(visited.len() > 15, "only {} stops", visited.len());
+        for pair in visited.windows(2) {
+            let (from, to) = (pair[0].center(), pair[1].center());
+            let same_line = (from.y - to.y).abs() < ROW_HEIGHT / 2.0;
+            let onwards = if same_line {
+                to.x > from.x
+            } else {
+                to.y > from.y
+            };
+            assert!(onwards, "from {from:?} back to {to:?}");
+        }
     }
 }

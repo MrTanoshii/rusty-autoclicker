@@ -6,6 +6,7 @@ use eframe::{
     epaint::FontId,
 };
 use rand::{prelude::ThreadRng, rng};
+use rdev::Key;
 
 use crate::{
     defines::*,
@@ -83,7 +84,6 @@ pub struct RustyAutoClickerApp {
 
     // Key states
     pub key_pressed_autoclick: bool,
-    pub key_pressed_set_coord: bool,
     pub key_pressed_esc: bool,
     pub key_pressed_hold: bool,
     pub keys_pressed: Option<Vec<Keycode>>,
@@ -97,6 +97,7 @@ pub struct RustyAutoClickerApp {
 
     // Enums
     pub click_btn: ClickButton,
+    pub click_key: Key,
     pub click_type: ClickType,
     pub click_position: ClickPosition,
     // RNG
@@ -153,7 +154,6 @@ impl RustyAutoClickerApp {
 
             // Key states
             key_pressed_autoclick: false,
-            key_pressed_set_coord: false,
             key_pressed_esc: false,
             key_pressed_hold: false,
             keys_pressed: None,
@@ -167,6 +167,7 @@ impl RustyAutoClickerApp {
 
             // Enums
             click_btn: setup.click_btn,
+            click_key: setup.click_key,
             click_type: setup.click_type,
             click_position: setup.click_position,
 
@@ -215,6 +216,7 @@ impl RustyAutoClickerApp {
             click_y_str: self.click_y_str.clone(),
             app_mode: self.app_mode,
             click_btn: self.click_btn,
+            click_key: self.click_key,
             click_type: self.click_type,
             click_position: self.click_position,
             key_autoclick: self.key_autoclick,
@@ -235,6 +237,7 @@ impl RustyAutoClickerApp {
         self.click_y_str = setup.click_y_str;
         self.app_mode = setup.app_mode;
         self.click_btn = setup.click_btn;
+        self.click_key = setup.click_key;
         self.click_type = setup.click_type;
         self.click_position = setup.click_position;
         self.key_autoclick = setup.key_autoclick;
@@ -421,6 +424,16 @@ impl RustyAutoClickerApp {
         self.last_click = by_mouse.then_some(self.run_start);
         self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
         self.draw_next_interval();
+    }
+
+    pub fn stop_autoclick(&mut self) {
+        self.mode = InteractionMode::Idle;
+    }
+
+    /// Press this keyboard key instead of a mouse button.
+    pub fn set_click_key(&mut self, key: Key) {
+        self.click_key = key;
+        self.click_btn = ClickButton::Key(key);
     }
 
     /// Decide how long to wait after this click.

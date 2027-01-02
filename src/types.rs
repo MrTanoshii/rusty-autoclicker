@@ -3,6 +3,8 @@ use std::fmt;
 use rdev::{Button, Key};
 use serde::{Deserialize, Serialize};
 
+use crate::keys::key_name;
+
 #[derive(PartialEq, Eq, Copy, Clone, Debug, Serialize, Deserialize)]
 pub enum AppMode {
     Bot,
@@ -20,6 +22,7 @@ pub enum InteractionMode {
     SettingAutoclickKey,
     SettingSetCoordKey,
     SettingHoldKey,
+    SettingClickKey,
 }
 
 #[derive(PartialEq, Copy, Clone)]
@@ -62,7 +65,7 @@ impl fmt::Display for ClickButton {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ClickButton::Mouse(button) => write!(f, "{button:?}"),
-            ClickButton::Key(key) => write!(f, "{key:?}"),
+            ClickButton::Key(key) => write!(f, "{}", key_name(*key)),
         }
     }
 }

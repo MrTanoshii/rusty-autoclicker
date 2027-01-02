@@ -16,7 +16,7 @@
 
 use device_query::Keycode;
 use eframe::Storage;
-use rdev::Button;
+use rdev::{Button, Key};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -67,6 +67,8 @@ pub struct Setup {
     pub click_y_str: String,
     pub app_mode: AppMode,
     pub click_btn: ClickButton,
+    /// The keyboard key on the "Click Button" line, also while a mouse button is selected
+    pub click_key: Key,
     pub click_type: ClickType,
     pub click_position: ClickPosition,
     #[serde(with = "key_name")]
@@ -89,6 +91,7 @@ impl Default for Setup {
             click_y_str: DEFAULT_CLICK_Y_STR.to_owned(),
             app_mode: AppMode::Bot,
             click_btn: ClickButton::Mouse(Button::Left),
+            click_key: Key::Space,
             click_type: ClickType::Single,
             click_position: ClickPosition::Mouse,
             key_autoclick: HOTKEY_AUTOCLICK,
@@ -127,6 +130,10 @@ pub fn load(storage: &dyn Storage) -> (Settings, Setup) {
     setup.key_autoclick = setup.key_autoclick.or(HOTKEY_AUTOCLICK);
     setup.key_set_coord = setup.key_set_coord.or(HOTKEY_SET_COORD);
     setup.key_hold = setup.key_hold.or(HOTKEY_HOLD);
+    // Saved before the key had a place of its own
+    if let ClickButton::Key(key) = setup.click_btn {
+        setup.click_key = key;
+    }
     (settings, setup)
 }
 
@@ -144,8 +151,6 @@ pub fn store(storage: &mut dyn Storage, settings: &Settings, setup: &Setup) {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
-
-    use rdev::Key;
 
     use super::*;
 
@@ -171,6 +176,7 @@ mod tests {
             click_x_str: "-40".to_owned(),
             app_mode: AppMode::Humanlike,
             click_btn: ClickButton::Key(Key::KeyQ),
+            click_key: Key::KeyQ,
             click_type: ClickType::Double,
             click_position: ClickPosition::Coord,
             key_autoclick: Some(Keycode::F9),
@@ -229,6 +235,15 @@ mod tests {
         let (_, loaded) = load(&storage);
         assert_eq!(loaded.key_autoclick, HOTKEY_AUTOCLICK);
         assert_eq!(loaded.key_hold, setup.key_hold);
+    }
+
+    #[test]
+    fn the_selected_key_is_also_the_remembered_one() {
+        let mut storage = MemoryStorage::default();
+        storage.set_string(KEY_SETUP, "(click_btn:Key(KeyQ))".to_owned());
+
+        let (_, setup) = load(&storage);
+        assert_eq!(setup.click_key, Key::KeyQ);
     }
 
     #[test]

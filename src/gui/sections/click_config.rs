@@ -1,122 +1,120 @@
-use std::time::Instant;
+use eframe::egui::{self, Context, Ui};
+use rdev::Button;
 
-use eframe::egui::{self, Context};
-
+use super::{number, number_in, row};
 use crate::{
     RustyAutoClickerApp,
-    types::{ClickPosition, ClickType},
+    keys::{KEYS, key_name},
+    types::{ClickButton, ClickPosition, ClickType, InteractionMode},
 };
 
 impl RustyAutoClickerApp {
-    pub fn show_click_interval(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Click Interval");
+    pub fn show_settings(&mut self, ui: &mut Ui, ctx: &Context) {
+        let free = !self.is_busy();
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                ui.label("ms");
-                self.disable_if_busy(ui);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.ms_str)
-                        .desired_width(40.0f32)
-                        .hint_text("0"),
-                );
-
-                ui.label("sec");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.sec_str)
-                        .desired_width(40.0f32)
-                        .hint_text("0"),
-                );
-
-                ui.label("min");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.min_str)
-                        .desired_width(40.0f32)
-                        .hint_text("0"),
-                );
-
-                ui.label("hr");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.hr_str)
-                        .desired_width(40.0f32)
-                        .hint_text("0"),
-                );
-            });
+        row(ui, "Click Interval", free, |ui| {
+            number_in(ui, &mut self.hr_str, 36.0, "hr");
+            number_in(ui, &mut self.min_str, 36.0, "min");
+            number_in(ui, &mut self.sec_str, 36.0, "sec");
+            number_in(ui, &mut self.ms_str, 36.0, "ms");
         });
-    }
-
-    pub fn show_click_type(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Click Type");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                self.disable_if_busy(ui);
-                ui.selectable_value(&mut self.click_type, ClickType::Single, "Single");
-                ui.selectable_value(&mut self.click_type, ClickType::Double, "Double");
-            });
-        });
-    }
-
-    pub fn show_click_amount(&mut self, ui: &mut egui::Ui, click_amount: u64) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Click Amount (0 = forever)");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                self.disable_if_busy(ui);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.click_amount_str)
-                        .desired_width(40.0f32)
-                        .hint_text("0"),
-                );
-                let until_start = self.run_start.saturating_duration_since(Instant::now());
-                if self.is_autoclicking() && !until_start.is_zero() {
-                    ui.label(format!("Starts in {} s", until_start.as_secs_f32().ceil()));
-                } else if self.is_autoclicking() && click_amount > 0u64 {
-                    let remaining_clicks = click_amount.saturating_sub(self.click_counter);
-                    let remaining_text = format!("Remaining {remaining_clicks:?}");
-                    ui.label(remaining_text);
+        row(ui, "Click Button", free, |ui| {
+            for button in [Button::Left, Button::Right, Button::Middle] {
+                // rdev's macOS backend can only simulate Left/Right.
+                if button == Button::Middle && cfg!(target_os = "macos") {
+                    continue;
                 }
-            });
+                let value = ClickButton::Mouse(button);
+                ui.selectable_value(&mut self.click_btn, value, value.to_string());
+            }
+            ui.separator();
+            self.show_click_key(ui);
         });
-    }
-
-    pub fn show_click_position(&mut self, ui: &mut egui::Ui, ctx: &Context) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Click Position");
-            self.disable_if_busy(ui);
+        row(ui, "Click Type", free, |ui| {
+            ui.selectable_value(&mut self.click_type, ClickType::Single, "Single");
+            ui.selectable_value(&mut self.click_type, ClickType::Double, "Double");
+        });
+        row(ui, "Click Amount (0 = forever)", free, |ui| {
+            number(ui, &mut self.click_amount_str, 44.0);
+        });
+        row(ui, "Click Position", free, |ui| {
+            ui.selectable_value(&mut self.click_position, ClickPosition::Mouse, "Mouse")
+                .on_hover_text("Click wherever the mouse is");
+            ui.separator();
+            ui.selectable_value(&mut self.click_position, ClickPosition::Coord, "Coords")
+                .on_hover_text("Always click the same point");
+            for (name, text) in [("X", &mut self.click_x_str), ("Y", &mut self.click_y_str)] {
+                let name = ui.label(name);
+                number(ui, text, 40.0).labelled_by(name.id);
+            }
             if ui
-                .add_sized([80.0f32, 16.0f32], egui::widgets::Button::new("Set Coords"))
+                .button("Set")
+                .on_hover_text("Pick the point on the screen")
                 .clicked()
             {
-                Self::enter_coordinate_setting(self, ctx);
-            };
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                self.disable_if_busy(ui);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.click_y_str)
-                        .desired_width(50.0f32)
-                        .hint_text("0"),
+                self.enter_coordinate_setting(ctx);
+            }
+        });
+        row(ui, "Start Delay", free, |ui| {
+            number_in(ui, &mut self.settings.start_delay_str, 36.0, "sec");
+            ui.separator();
+            ui.toggle_value(&mut self.settings.corner_stop, "Corner Stop")
+                .on_hover_text(
+                    "Push the mouse into a corner of the screen to stop clicking or holding.\n\
+                     With \"Coords\" and a short interval, the clicks may pull the mouse back first",
                 );
-                ui.label("Y");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.click_x_str)
-                        .desired_width(50.0f32)
-                        .hint_text("0"),
-                );
-                ui.label("X");
+            if ui
+                .toggle_value(&mut self.settings.always_on_top, "On Top")
+                .on_hover_text("Keep this window above others. Has no effect on Wayland")
+                .changed()
+            {
+                self.apply_window_level(ctx);
+            }
+        });
+    }
 
-                if ui
-                    .selectable_value(&mut self.click_position, ClickPosition::Coord, "Coords")
-                    .clicked()
-                {
-                    self.key_pressed_set_coord = true;
-                };
-                ui.separator();
-                if ui
-                    .selectable_value(&mut self.click_position, ClickPosition::Mouse, "Mouse")
-                    .clicked()
-                {
-                    self.key_pressed_set_coord = false;
-                };
-            });
+    /// The keyboard key on the "Click Button" line: click it and press the new one, or
+    /// right-click it for the list.
+    fn show_click_key(&mut self, ui: &mut Ui) {
+        let waiting = matches!(self.mode, InteractionMode::SettingClickKey);
+        let selected = matches!(self.click_btn, ClickButton::Key(_));
+        let text = if waiting {
+            "⌨ press a key".to_owned()
+        } else {
+            format!("⌨ {}", key_name(self.click_key))
+        };
+        let button = ui
+            .selectable_label(selected, text)
+            .on_hover_text("Press a keyboard key instead. Right-click for the list of keys");
+
+        if button.clicked() {
+            self.click_btn = ClickButton::Key(self.click_key);
+            self.mode = if waiting {
+                InteractionMode::Idle
+            } else {
+                InteractionMode::SettingClickKey
+            };
+            // Or Space and Enter would click this button again instead of being the new key
+            button.surrender_focus();
+        } else if waiting && !button.hovered() && ui.input(|input| input.pointer.any_pressed()) {
+            self.mode = InteractionMode::Idle;
+        }
+
+        button.context_menu(|ui| {
+            self.mode = InteractionMode::Idle;
+            egui::ScrollArea::vertical()
+                .max_height(180.0)
+                .show(ui, |ui| {
+                    for key in KEYS {
+                        if ui
+                            .selectable_label(key == self.click_key, key_name(key))
+                            .clicked()
+                        {
+                            self.set_click_key(key);
+                            ui.close();
+                        }
+                    }
+                });
         });
     }
 }

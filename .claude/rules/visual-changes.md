@@ -5,6 +5,7 @@ paths:
   - "src/main.rs"
   - "src/defines.rs"
   - "src/types.rs"
+  - "src/keys.rs"
   - "assets/**"
   - "screenshots/**"
 ---
@@ -34,11 +35,10 @@ SCREENSHOT_DIR=<folder> cargo test take_screenshots -- --ignored
 - The values, mouse position and size are fixed, and saved settings aren't read. Any difference between two images comes from the code, so compare the pixels as well.
 - For a "before" from an earlier commit, run it in a worktree at that commit. The test is missing from commits up to `cd13e8c`: copy the file there, add its `mod` line to `src/gui/mod.rs`, and take out the entries that version can't show.
 - One theme (dark) and one size, `WINDOW_WIDTH` × `WINDOW_HEIGHT` in `src/defines.rs`. No other size needs a pair unless the change is about resizing.
-- The bottom bar shows a debug build warning, in both images.
 
 **What the images leave out.**
 
 - The window itself: title bar, icon, staying on top, position, and how it behaves. Ask the user to look, or for the pair. Don't ask for macOS permissions to capture it: the user declined them.
 - Open lists and hover texts, unless an entry is added that opens them.
-- "Middle" in the mouse button list on macOS: it isn't offered there.
+- "Middle" on the "Click Button" line on macOS: it isn't offered there.
 - The graphics error dialog: it needs a computer whose graphics fail to start.
