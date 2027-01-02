@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use device_query::{Keycode, MouseState};
+use device_query::{DeviceState, Keycode, MouseState};
 use eframe::{
     egui::{self, FontData, FontFamily, FontInsert, FontPriority, FontTweak, InsertFontFamily},
     epaint::FontId,
@@ -17,7 +17,18 @@ use crate::{
     },
 };
 
+/// Access to the mouse and keyboard, which the system may refuse.
+pub enum Devices {
+    /// Not asked for yet
+    Unknown,
+    /// Refused: nothing works until it is granted
+    Refused,
+    Ready(DeviceState),
+}
+
 pub struct RustyAutoClickerApp {
+    pub devices: Devices,
+
     // Text input strings
     pub hr_str: String,
     pub min_str: String,
@@ -87,6 +98,8 @@ pub struct RustyAutoClickerApp {
 impl RustyAutoClickerApp {
     fn with(settings: Settings, setup: Setup) -> Self {
         Self {
+            devices: Devices::Unknown,
+
             // Text input strings
             hr_str: setup.hr_str,
             min_str: setup.min_str,

@@ -5,6 +5,7 @@ use eframe::egui;
 
 use crate::{
     RustyAutoClickerApp,
+    app::Devices,
     defines::MONITORS_REFRESH_MS,
     settings,
     types::{ClickInfo, ClickPosition, InteractionMode},
@@ -18,13 +19,19 @@ mod windows;
 
 impl RustyAutoClickerApp {
     /// Poll the current mouse and keyboard state, caching the mouse snapshot so
-    /// `ui` can display it while all device polling stays in `logic`.
-    fn poll_devices(&mut self) -> (MouseState, Vec<Keycode>) {
-        let device_state = DeviceState::new();
-        let mouse = device_state.get_mouse();
-        let keys = device_state.get_keys();
+    /// `ui` can display it while all device polling stays in `logic`. `None` if the
+    /// system refuses access to them.
+    fn poll_devices(&mut self) -> Option<(MouseState, Vec<Keycode>)> {
+        if matches!(self.devices, Devices::Unknown) {
+            // Not `DeviceState::new`, which crashes the app when it is refused
+            self.devices = DeviceState::checked_new().map_or(Devices::Refused, Devices::Ready);
+        }
+        let Devices::Ready(device_state) = &self.devices else {
+            return None;
+        };
+        let (mouse, keys) = (device_state.get_mouse(), device_state.get_keys());
         self.mouse = mouse.clone();
-        (mouse, keys)
+        Some((mouse, keys))
     }
 
     /// Pick up the monitor layout for the next run or hold. Only while idle, so
@@ -274,7 +281,9 @@ impl eframe::App for RustyAutoClickerApp {
         self.frame_start = Instant::now();
 
         // Poll input devices (mouse snapshot is cached for `ui` to display)
-        let (mouse, keys) = self.poll_devices();
+        let Some((mouse, keys)) = self.poll_devices() else {
+            return;
+        };
 
         // Sanitize the numeric input strings, then parse the values needed this pass
         self.sanitize_inputs();
@@ -357,6 +366,11 @@ impl eframe::App for RustyAutoClickerApp {
         // Cheap `Arc`-handle clone of the context so helpers/windows can use it without
         // conflicting with the `&mut ui` borrows taken by `show`.
         let ctx = ui.ctx().clone();
+
+        if matches!(self.devices, Devices::Refused) {
+            self.show_access_refused(ui);
+            return;
+        }
 
         if matches!(self.mode, InteractionMode::SettingCoord) {
             egui::Panel::top("top_panel").show(ui, |ui| {

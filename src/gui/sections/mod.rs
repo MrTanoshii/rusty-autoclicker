@@ -1,13 +1,33 @@
 use device_query::{Keycode, MouseState};
 use eframe::egui;
 
-use crate::{RustyAutoClickerApp, types::InteractionMode};
+use crate::{RustyAutoClickerApp, app::Devices, types::InteractionMode};
 
 mod bars;
 mod buttons;
 mod click_config;
 
 impl RustyAutoClickerApp {
+    /// Shown instead of everything else while the system refuses access to the mouse and keyboard.
+    pub fn show_access_refused(&mut self, ui: &mut egui::Ui) {
+        let text = if cfg!(target_os = "macos") {
+            "Rusty AutoClicker needs your permission to read hotkeys and to click.\n\n\
+             In System Settings > Privacy & Security, allow it under both \
+             Accessibility and Input Monitoring.\n\n\
+             Then check again. If it is still refused, restart the app."
+        } else {
+            "Rusty AutoClicker can't reach the mouse and keyboard: no X11 display was found."
+        };
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.add_space(20.0);
+            ui.label(text);
+            ui.add_space(12.0);
+            if ui.button("Check again").clicked() {
+                self.devices = Devices::Unknown;
+            }
+        });
+    }
+
     pub fn show_infos(&self, ui: &mut egui::Ui, mouse: &MouseState, keys: &[Keycode]) {
         let mouse_txt = format!("Mouse position: {:?}", mouse.coords);
         ui.label(mouse_txt);

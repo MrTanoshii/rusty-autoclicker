@@ -27,6 +27,7 @@ use rdev::Key;
 
 use crate::{
     RustyAutoClickerApp,
+    app::Devices,
     defines::{WINDOW_HEIGHT, WINDOW_WIDTH},
     types::{AppMode, ClickButton, InteractionMode},
 };
@@ -42,8 +43,11 @@ const PASSES: u32 = 20;
 /// A file name, the window size, and what to change in a freshly started app.
 type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 
-const SCREENS: [Screen; 13] = [
+const SCREENS: [Screen; 14] = [
     ("main", WINDOW, |_| {}),
+    ("access-refused", WINDOW, |app| {
+        app.devices = Devices::Refused;
+    }),
     ("humanlike", WINDOW, |app| app.app_mode = AppMode::Humanlike),
     ("keyboard", WINDOW, |app| {
         app.click_btn = ClickButton::Key(Key::Space);

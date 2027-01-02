@@ -1,6 +1,6 @@
 # Main screen redesign
 
-**Status: proposed (2027-01-01).**
+**Status: in progress (phase 1).**
 
 The app is set up once, then driven by hotkey from another window, usually a game. So the window has two jobs: before a run, a setup sheet read from top to bottom; during a run, showing at a glance that it is on and how far along it is.
 
@@ -39,8 +39,8 @@ One session each, in this order. Each ends with the three checks, before and aft
 
 ### Phase 1: small fixes
 
-- macOS without Accessibility permission: say what to grant and keep checking, instead of crashing at startup. `DeviceState::new()` panics there, `DeviceState::checked_new()` doesn't.
-- START by mouse doesn't click itself off: with "Mouse" as the position, clicks wait while the mouse is over our own window, and HOLD waits the same way. "Coords" is not affected, since the user picked that point.
+- macOS without Accessibility permission: say what to grant, with a button to check again, instead of crashing at startup. `DeviceState::new()` panics there, `DeviceState::checked_new()` doesn't.
+- START by mouse doesn't click itself off: with "Mouse" as the position, clicks wait until the mouse has left our own window, and HOLD waits the same way. "Coords" is not affected, since the user picked that point, nor are the hotkeys: a game may cover our window, which then doesn't learn where the mouse is.
 - Humanlike varies the time between clicks around the interval and keeps the average. The model goes into `src/humanlike.rs`, tested with a seeded RNG.
 
 Done when the user has tried START and HOLD by mouse, and a start without the permission.
