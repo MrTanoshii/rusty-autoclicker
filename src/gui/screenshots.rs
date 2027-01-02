@@ -7,8 +7,8 @@
 //!
 //! - A test that is ignored unless asked for, and not a sample in the docs: the checks compile it,
 //!   so it can't fall behind the code.
-//! - It runs the app's real startup and `ui`, but never `logic`, which reads the mouse and keyboard
-//!   and sends the clicks. So it needs no permission from the system, and even the running and
+//! - It runs the app's real startup and `ui`, but never `logic`, which starts reading the mouse and
+//!   keyboard, and never clicks START or HOLD. So it needs no permission from the system, and even the running and
 //!   holding states are safe to draw.
 
 use std::{env, mem::ManuallyDrop, path::Path, pin::pin, task, thread, time::Duration};
@@ -27,8 +27,8 @@ use rdev::Key;
 
 use crate::{
     RustyAutoClickerApp,
-    app::Devices,
     defines::{COORDS_BAR_SIZE, WINDOW_HEIGHT, WINDOW_WIDTH},
+    engine::{Access, Activity},
     types::{AppMode, ClickButton, ClickPosition, Hotkey, InteractionMode},
 };
 
@@ -45,7 +45,7 @@ type Screen = (&'static str, (f32, f32), fn(&mut RustyAutoClickerApp));
 const SCREENS: [Screen; 18] = [
     ("main", WINDOW, |_| {}),
     ("access-refused", WINDOW, |app| {
-        app.devices = Devices::Refused;
+        app.status.access = Access::Refused;
     }),
     ("humanlike", WINDOW, |app| {
         app.app_mode = AppMode::Humanlike;
@@ -60,8 +60,8 @@ const SCREENS: [Screen; 18] = [
     }),
     ("no-info", WINDOW, |app| app.settings.show_info = false),
     ("keys-pressed", WINDOW, |app| {
-        app.mouse.button_pressed = vec![false, true, false, true];
-        app.keys_pressed = Some(vec![Keycode::LShift, Keycode::A]);
+        app.status.mouse.button_pressed = vec![false, true, false, true];
+        app.status.keys = vec![Keycode::LShift, Keycode::A];
     }),
     ("hotkeys", WINDOW, |app| app.hotkey_window_open = true),
     ("waiting-for-key", WINDOW, |app| {
@@ -89,16 +89,21 @@ const SCREENS: [Screen; 18] = [
     }),
     ("running", WINDOW, |app| {
         app.click_amount_str = "50".to_owned();
-        app.start_autoclick(false);
-        app.click_counter = 12;
+        app.status.activity = Activity::Running;
+        app.status.clicks = 12;
     }),
     ("start-delay", WINDOW, |app| {
         app.settings.start_delay_str = "5".to_owned();
-        app.start_autoclick(false);
+        app.status.activity = Activity::Running;
+        app.status.starts_at += app.parsed_start_delay();
     }),
-    ("waiting-for-mouse", WINDOW, |app| app.start_autoclick(true)),
-    // Not `start_hold`, which presses the button
-    ("holding", WINDOW, |app| app.mode = InteractionMode::Holding),
+    ("waiting-for-mouse", WINDOW, |app| {
+        app.status.activity = Activity::Running;
+        app.status.waits_for_leave = true;
+    }),
+    ("holding", WINDOW, |app| {
+        app.status.activity = Activity::Holding;
+    }),
 ];
 
 #[test]
@@ -121,7 +126,7 @@ fn draw(size: (f32, f32), prepare: fn(&mut RustyAutoClickerApp)) -> image::RgbaI
     let mut app = ManuallyDrop::new(RustyAutoClickerApp::new(&CreationContext::_new_kittest(
         ctx.clone(),
     )));
-    app.mouse.coords = (640, 400);
+    app.status.mouse.coords = (640, 400);
     prepare(&mut app);
 
     let mut frame = eframe::Frame::_new_kittest();

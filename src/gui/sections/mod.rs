@@ -11,7 +11,7 @@
 
 use eframe::egui::{self, Align, Layout, Response, Ui, vec2};
 
-use crate::{RustyAutoClickerApp, app::Devices};
+use crate::RustyAutoClickerApp;
 
 mod bars;
 mod buttons;
@@ -70,7 +70,7 @@ impl RustyAutoClickerApp {
             ui.label(text);
             ui.add_space(12.0);
             if ui.button("Check again").clicked() {
-                self.devices = Devices::Unknown;
+                self.engine.ask_for_access();
             }
         });
     }

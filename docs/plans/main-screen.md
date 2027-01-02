@@ -1,6 +1,6 @@
 # Main screen redesign
 
-**Status: in progress (phase 3).**
+**Status: in progress (phase 4).**
 
 The app is set up once, then driven by hotkey from another window, usually a game. So the window has two jobs: before a run, a setup sheet read from top to bottom; during a run, showing at a glance that it is on and how far along it is.
 

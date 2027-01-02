@@ -163,11 +163,6 @@ pub const fn key_from_keycode(keycode: Keycode) -> Option<Key> {
     })
 }
 
-/// The first key that is down now but wasn't before.
-pub fn newly_pressed(before: &[Keycode], now: &[Keycode]) -> Option<Keycode> {
-    now.iter().find(|key| !before.contains(key)).copied()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,14 +188,5 @@ mod tests {
         for keycode in [Keycode::A, Keycode::Enter, Keycode::LAlt, Keycode::Slash] {
             assert!(KEYS.contains(&key_from_keycode(keycode).unwrap()));
         }
-    }
-
-    #[test]
-    fn only_a_key_that_was_up_counts_as_pressed() {
-        let (a, b) = (Keycode::A, Keycode::B);
-        assert_eq!(newly_pressed(&[], &[a]), Some(a));
-        assert_eq!(newly_pressed(&[a], &[a]), None);
-        assert_eq!(newly_pressed(&[a], &[a, b]), Some(b));
-        assert_eq!(newly_pressed(&[a], &[]), None);
     }
 }

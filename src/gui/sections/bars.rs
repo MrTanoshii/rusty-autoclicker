@@ -61,9 +61,9 @@ impl RustyAutoClickerApp {
 
     /// Where the mouse is, and the mouse buttons and keys that are pressed.
     fn device_info(&self) -> String {
-        let (x, y) = self.mouse.coords;
+        let (x, y) = self.status.mouse.coords;
         let mut info = format!("Mouse {x}, {y} ");
-        let buttons = self.mouse.button_pressed.iter().enumerate().skip(1);
+        let buttons = self.status.mouse.button_pressed.iter().enumerate().skip(1);
         for (number, _) in buttons.filter(|(_, pressed)| **pressed) {
             info += &match number {
                 1 => " Left".to_owned(),
@@ -72,7 +72,7 @@ impl RustyAutoClickerApp {
                 number => format!(" {number}"),
             };
         }
-        for key in self.keys_pressed.iter().flatten() {
+        for key in &self.status.keys {
             info += &format!(" {key}");
         }
         info

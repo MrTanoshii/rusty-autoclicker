@@ -1,36 +1,26 @@
 use std::time::{Duration, Instant};
 
-use device_query::{DeviceState, Keycode, MouseState};
+use device_query::Keycode;
 use eframe::{
     egui::{self, FontData, FontFamily, FontInsert, FontPriority, FontTweak, InsertFontFamily},
     epaint::FontId,
 };
-use rand::{prelude::ThreadRng, rng};
 use rdev::Key;
 
 use crate::{
     defines::*,
-    humanlike::vary_interval,
+    engine::{Activity, Engine, Orders, Status},
     keys::key_from_keycode,
     settings::{self, Settings, Setup},
-    types::{AppMode, ClickButton, ClickPosition, ClickType, Hotkey, InteractionMode},
-    utils::{
-        MonitorArea, interval_ms, move_mouse_to, press_button, release_button, release_pressed,
-        sanitize_i64_string, sanitize_string,
-    },
+    types::{AppMode, ClickButton, ClickInfo, ClickPosition, ClickType, Hotkey, InteractionMode},
+    utils::{MonitorArea, interval_ms, sanitize_i64_string, sanitize_string},
 };
 
-/// Access to the mouse and keyboard, which the system may refuse.
-pub enum Devices {
-    /// Not asked for yet
-    Unknown,
-    /// Refused: nothing works until it is granted
-    Refused,
-    Ready(DeviceState),
-}
-
 pub struct RustyAutoClickerApp {
-    pub devices: Devices,
+    /// Reads the mouse and keyboard, and sends the clicks
+    pub engine: Engine,
+    /// What the engine was doing at the last pass
+    pub status: Status,
 
     // Text input strings
     pub hr_str: String,
@@ -44,23 +34,8 @@ pub struct RustyAutoClickerApp {
     // Options
     pub settings: Settings,
 
-    // Time
-    /// When the last click was sent, or the run started; `None` when the next
-    /// click is due right away
-    pub last_click: Option<Instant>,
-    pub frame_start: Instant,
-    /// When the run starts, later than START by the start delay
-    pub run_start: Instant,
-    /// Milliseconds from the last click to the next one
-    pub next_interval: u64,
-    /// Started by a click on our own window: nothing is sent until the mouse has
-    /// left it, or the first click would land on the same button and stop it again
-    pub waits_for_leave: bool,
     /// Whether the window was drawn since the last pass
     pub is_drawn: bool,
-
-    // Counter
-    pub click_counter: u64,
 
     // Hotkeys
     pub key_autoclick: Keycode,
@@ -71,9 +46,6 @@ pub struct RustyAutoClickerApp {
 
     // Interaction state (mutually exclusive)
     pub mode: InteractionMode,
-
-    // The button currently held down (click-and-hold), if any
-    pub held_button: Option<ClickButton>,
 
     // App mode
     pub app_mode: AppMode,
@@ -88,14 +60,6 @@ pub struct RustyAutoClickerApp {
     /// The X and Y fields before "Set", for when it is cancelled
     pub coords_before: (String, String),
 
-    // Key states
-    pub key_pressed_autoclick: bool,
-    pub key_pressed_hold: bool,
-    pub keys_pressed: Option<Vec<Keycode>>,
-
-    // Mouse snapshot (polled in `logic`, displayed in `ui`)
-    pub mouse: MouseState,
-
     // Monitor layout, for stopping in a corner, and when it was read
     pub monitors: Vec<MonitorArea>,
     pub monitors_read: Option<Instant>,
@@ -105,14 +69,13 @@ pub struct RustyAutoClickerApp {
     pub click_key: Key,
     pub click_type: ClickType,
     pub click_position: ClickPosition,
-    // RNG
-    pub rng_thread: ThreadRng,
 }
 
 impl RustyAutoClickerApp {
-    fn with(settings: Settings, setup: Setup) -> Self {
+    fn with(ctx: &egui::Context, settings: Settings, setup: Setup) -> Self {
         Self {
-            devices: Devices::Unknown,
+            engine: Engine::new(ctx.clone()),
+            status: Status::default(),
 
             // Text input strings
             hr_str: setup.hr_str,
@@ -126,16 +89,7 @@ impl RustyAutoClickerApp {
             // Options
             settings,
 
-            // Time
-            last_click: None,
-            frame_start: Instant::now(),
-            run_start: Instant::now(),
-            next_interval: 0,
-            waits_for_leave: false,
             is_drawn: false,
-
-            // Counter
-            click_counter: 0u64,
 
             // Hotkeys
             key_autoclick: setup.key_autoclick.unwrap_or(HOTKEY_AUTOCLICK),
@@ -145,9 +99,6 @@ impl RustyAutoClickerApp {
 
             // Interaction state
             mode: InteractionMode::Idle,
-
-            // No button held initially
-            held_button: None,
 
             // App mode
             app_mode: setup.app_mode,
@@ -159,14 +110,6 @@ impl RustyAutoClickerApp {
             window_position: None,
             coords_before: Default::default(),
 
-            // Key states
-            key_pressed_autoclick: false,
-            key_pressed_hold: false,
-            keys_pressed: None,
-
-            // Mouse snapshot
-            mouse: MouseState::default(),
-
             // Monitor layout
             monitors: Vec::new(),
             monitors_read: None,
@@ -176,9 +119,6 @@ impl RustyAutoClickerApp {
             click_key: setup.click_key,
             click_type: setup.click_type,
             click_position: setup.click_position,
-
-            // RNG
-            rng_thread: rng(),
         }
     }
 }
@@ -205,7 +145,7 @@ impl RustyAutoClickerApp {
         ctx.set_global_style(style);
 
         let (settings, setup) = cc.storage.map(settings::load).unwrap_or_default();
-        let app = Self::with(settings, setup);
+        let app = Self::with(ctx, settings, setup);
         app.apply_window_level(ctx);
         app
     }
@@ -272,12 +212,12 @@ impl RustyAutoClickerApp {
 
     /// Whether an autoclick run is currently in progress.
     pub fn is_autoclicking(&self) -> bool {
-        matches!(self.mode, InteractionMode::Autoclicking)
+        self.status.activity == Activity::Running
     }
 
     /// Whether a button is currently held down via click-and-hold.
     pub fn is_holding(&self) -> bool {
-        matches!(self.mode, InteractionMode::Holding)
+        self.status.activity == Activity::Holding
     }
 
     /// Whether interactive widgets should be disabled: an autoclick run or a
@@ -286,10 +226,10 @@ impl RustyAutoClickerApp {
         self.is_autoclicking() || self.is_holding() || self.is_window_open()
     }
 
-    /// Whether the app is idle: not autoclicking and not in any key-capture or
+    /// Whether the app is idle: not clicking or holding, and not in any key-capture or
     /// coordinate-setting mode.
     pub fn is_idle(&self) -> bool {
-        matches!(self.mode, InteractionMode::Idle)
+        self.mode == InteractionMode::Idle && self.status.activity == Activity::Idle
     }
 
     /// Disable the remaining widgets in `ui`'s current container while the app
@@ -459,85 +399,39 @@ impl RustyAutoClickerApp {
         self.click_position = ClickPosition::Coord;
     }
 
-    /// Start the autoclicking process
-    ///
-    /// # Arguments
-    ///
-    /// * `by_mouse` - Whether it was started by a click on our own window. The first click is
-    ///   then due one interval after the start delay, rather than as soon as that is over
-    pub fn start_autoclick(&mut self, by_mouse: bool) {
-        self.click_counter = 0u64;
-        self.mode = InteractionMode::Autoclicking;
-        self.rng_thread = rng();
-
-        self.run_start = Instant::now() + self.parsed_start_delay();
-        self.last_click = by_mouse.then_some(self.run_start);
-        self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
-        self.draw_next_interval();
+    /// What the engine has to know, as it is now.
+    pub fn orders(&self) -> Orders {
+        Orders {
+            app_mode: self.app_mode,
+            click: ClickInfo {
+                click_btn: self.click_btn,
+                click_coord: self.parsed_click_coord(),
+                click_position: self.click_position,
+                click_type: self.click_type,
+            },
+            interval_ms: self.parsed_interval_ms(),
+            amount: self.parsed_click_amount(),
+            start_delay: self.parsed_start_delay(),
+            key_autoclick: self.key_autoclick,
+            key_hold: self.key_hold,
+            key_set_coord: self.key_set_coord,
+            accepts_hotkeys: self.mode == InteractionMode::Idle && !self.is_window_open(),
+            corner_stop: self.settings.corner_stop,
+            monitors: self.monitors.clone(),
+            shows_devices: self.settings.show_info,
+        }
     }
 
-    pub fn stop_autoclick(&mut self) {
-        self.mode = InteractionMode::Idle;
+    /// Start a run or hold by a click on our own window.
+    pub fn start(&self, activity: Activity) {
+        self.engine.set_orders(self.orders());
+        self.engine.start_by_mouse(activity);
     }
 
     /// Press this keyboard key instead of a mouse button.
     pub fn set_click_key(&mut self, key: Key) {
         self.click_key = key;
         self.click_btn = ClickButton::Key(key);
-    }
-
-    /// Decide how long to wait after this click.
-    pub fn draw_next_interval(&mut self) {
-        let interval = self.parsed_interval_ms();
-        self.next_interval = match self.app_mode {
-            AppMode::Bot => interval,
-            AppMode::Humanlike => vary_interval(interval, &mut self.rng_thread),
-        };
-    }
-
-    /// Press the currently selected button down and hold it.
-    ///
-    /// # Arguments
-    ///
-    /// * `by_mouse` - Whether it was started by a click on our own window
-    pub fn start_hold(&mut self, by_mouse: bool) {
-        self.mode = InteractionMode::Holding;
-        self.waits_for_leave = by_mouse && self.click_position == ClickPosition::Mouse;
-        if !self.waits_for_leave {
-            self.press_hold();
-        }
-    }
-
-    /// The part of [`start_hold`](Self::start_hold) that sends input.
-    pub fn press_hold(&mut self) {
-        if self.click_position == ClickPosition::Coord {
-            move_mouse_to(
-                self.app_mode,
-                self.parsed_click_coord(),
-                self.mouse.coords,
-                &mut self.rng_thread,
-            );
-        }
-        press_button(self.click_btn);
-        self.held_button = Some(self.click_btn);
-    }
-
-    /// Release the held button (if any) and return to idle.
-    pub fn stop_hold(&mut self) {
-        if let Some(button) = self.held_button.take() {
-            release_button(button);
-        }
-        self.mode = InteractionMode::Idle;
-    }
-}
-
-impl Drop for RustyAutoClickerApp {
-    /// Release any button still held when the app shuts down, so quitting
-    /// mid-hold never leaves a button stuck pressed at the OS level. (Does not
-    /// run on a release-build panic, since `panic = "abort"`: the panic hook in
-    /// `main` covers that.)
-    fn drop(&mut self) {
-        release_pressed();
     }
 }
 

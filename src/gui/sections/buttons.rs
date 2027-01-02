@@ -8,6 +8,7 @@ use eframe::{
 use crate::{
     RustyAutoClickerApp,
     defines::{FONT_FAMILY, FONT_SIZE},
+    engine::Activity,
 };
 
 const BUTTON_HEIGHT: f32 = 40.0;
@@ -39,9 +40,9 @@ impl RustyAutoClickerApp {
             }
             if button(ui, usable && !holding, running, text) {
                 if running {
-                    self.stop_autoclick();
+                    self.engine.stop();
                 } else {
-                    self.start_autoclick(true);
+                    self.start(Activity::Running);
                 }
             }
 
@@ -51,30 +52,33 @@ impl RustyAutoClickerApp {
             }
             if button(ui, usable && !running, holding, text) {
                 if holding {
-                    self.stop_hold();
+                    self.engine.stop();
                 } else {
-                    self.start_hold(true);
+                    self.start(Activity::Holding);
                 }
             }
         });
     }
 
     fn run_progress(&self) -> String {
-        let until_start = self.run_start.saturating_duration_since(Instant::now());
-        if self.waits_for_leave {
+        let until_start = self
+            .status
+            .starts_at
+            .saturating_duration_since(Instant::now());
+        if self.status.waits_for_leave {
             "waits until mouse leaves".to_owned()
         } else if !until_start.is_zero() {
             format!("starts in {} s", until_start.as_secs_f32().ceil())
         } else {
             match self.parsed_click_amount() {
-                0 => format!("{} clicks", self.click_counter),
-                amount => format!("{} / {amount} clicks", self.click_counter),
+                0 => format!("{} clicks", self.status.clicks),
+                amount => format!("{} / {amount} clicks", self.status.clicks),
             }
         }
     }
 
     fn hold_progress(&self) -> String {
-        if self.waits_for_leave {
+        if self.status.waits_for_leave {
             "waits until mouse leaves".to_owned()
         } else {
             format!("holding {}", self.click_btn)

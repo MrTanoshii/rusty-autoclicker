@@ -11,6 +11,7 @@ use rdev::{EventType, SimulateError, simulate};
 
 use crate::{
     defines::{APP_ICON, CORNER_SIZE, DURATION_DOUBLE_CLICK_MAX, DURATION_DOUBLE_CLICK_MIN},
+    engine::{Signals, Stopped},
     humanlike::{click_hold, glide_duration, glide_path},
     types::{AppMode, ClickButton, ClickInfo, ClickPosition},
 };
@@ -93,14 +94,6 @@ fn truncate_string(string: &mut String, max_length: usize) {
 /// Click interval in milliseconds from the hour/minute/second/millisecond values.
 pub const fn interval_ms(hr: u64, min: u64, sec: u64, ms: u64) -> u64 {
     (hr * 3_600_000) + (min * 60_000) + (sec * 1_000) + ms
-}
-
-/// Whether the next click is due at `now`: right away without a `last_click`,
-/// otherwise once `interval` milliseconds have passed since it.
-pub fn click_due(last_click: Option<Instant>, now: Instant, interval: u64) -> bool {
-    last_click.is_none_or(|last_click| {
-        now.saturating_duration_since(last_click) >= Duration::from_millis(interval)
-    })
 }
 
 /// The top-left corner of the area all monitors cover together, from the
@@ -201,7 +194,13 @@ fn send(event_type: &EventType) {
 /// * `click_coord` - The click coordinates
 /// * `start_coords` - The starting mouse coordinates
 /// * `rng_thread` - The random number generator
-fn move_to(click_coord: (f64, f64), start_coords: (f64, f64), rng_thread: &mut ThreadRng) {
+/// * `signals` - Ends the glide on the way when stopped
+fn move_to(
+    click_coord: (f64, f64),
+    start_coords: (f64, f64),
+    rng_thread: &mut ThreadRng,
+    signals: &Signals,
+) -> Result<(), Stopped> {
     let distance = (click_coord.0 - start_coords.0).hypot(click_coord.1 - start_coords.1);
     let duration = glide_duration(distance, rng_thread);
     let path = glide_path(start_coords, click_coord, duration, rng_thread);
@@ -217,9 +216,10 @@ fn move_to(click_coord: (f64, f64), start_coords: (f64, f64), rng_thread: &mut T
     let origin = *MOVE_ORIGIN.lock().unwrap_or_else(PoisonError::into_inner);
     let glide_start = Instant::now();
     for point in path {
-        thread::sleep(point.at.saturating_sub(glide_start.elapsed()));
+        signals.sleep_until(glide_start + point.at)?;
         send(&move_event(point.coord, origin));
     }
+    Ok(())
 }
 
 /// Move the mouse to `click_coord`, honoring the app mode: an instant jump in
@@ -233,12 +233,14 @@ fn move_to(click_coord: (f64, f64), start_coords: (f64, f64), rng_thread: &mut T
 /// * `click_coord` - The target coordinates
 /// * `start_coords` - The current mouse coordinates (humanlike start point)
 /// * `rng_thread` - The random number generator (humanlike glide)
+/// * `signals` - Ends the glide on the way when stopped
 pub fn move_mouse_to(
     app_mode: AppMode,
     click_coord: (f64, f64),
     start_coords: (i32, i32),
     rng_thread: &mut ThreadRng,
-) {
+    signals: &Signals,
+) -> Result<(), Stopped> {
     match app_mode {
         AppMode::Bot => {
             let origin = *MOVE_ORIGIN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -248,10 +250,11 @@ pub fn move_mouse_to(
             let start = (start_coords.0.to_f64(), start_coords.1.to_f64());
             // only move if start pos and click pos are not identical
             if click_coord.0 != start.0 || click_coord.1 != start.1 {
-                move_to(click_coord, start, rng_thread);
+                move_to(click_coord, start, rng_thread, signals)?;
             }
         }
     }
+    Ok(())
 }
 
 /// Press the button/key down without releasing it (used by click-and-hold).
@@ -288,15 +291,23 @@ fn set_pressed(button: Option<ClickButton>) {
     *PRESSED.lock().unwrap_or_else(PoisonError::into_inner) = button;
 }
 
-/// Press and release the button/key, optionally keeping it down for `hold`.
-fn click_once(button: ClickButton, hold: Option<Duration>) {
+/// Press and release the button/key, optionally keeping it down for `hold`. It is released
+/// early when stopped.
+fn click_once(
+    button: ClickButton,
+    hold: Option<Duration>,
+    signals: &Signals,
+) -> Result<(), Stopped> {
+    signals.check()?;
     let pressed_at = Instant::now();
     press_button(button);
-    if let Some(hold) = hold {
-        // `send` may already have waited for the OS, count it in the hold
-        thread::sleep(hold.saturating_sub(pressed_at.elapsed()));
-    }
+    let held = match hold {
+        // From before `send`, which may already have waited for the OS
+        Some(hold) => signals.sleep_until(pressed_at + hold),
+        None => Ok(()),
+    };
     release_button(button);
+    held
 }
 
 /// Autoclick the mouse
@@ -307,14 +318,16 @@ fn click_once(button: ClickButton, hold: Option<Duration>) {
 /// * `click_info` - The click information
 /// * `mouse_coord` - The mouse coordinates
 /// * `interval` - The click interval in milliseconds (limits the humanlike hold)
-/// * `rng_thread` - The random number generator thread
+/// * `rng_thread` - The random number generator
+/// * `signals` - Ends the click early when stopped, with the button released
 pub fn autoclick(
     app_mode: AppMode,
     click_info: ClickInfo,
     mouse_coord: (i32, i32),
     interval: u64,
-    mut rng_thread: ThreadRng,
-) {
+    rng_thread: &mut ThreadRng,
+    signals: &Signals,
+) -> Result<(), Stopped> {
     // Number of press/release cycles required
     let run_amount = click_info.click_type.run_count();
 
@@ -327,10 +340,11 @@ pub fn autoclick(
                     app_mode,
                     click_info.click_coord,
                     mouse_coord,
-                    &mut rng_thread,
-                );
+                    rng_thread,
+                    signals,
+                )?;
             }
-            click_once(click_info.click_btn, None);
+            click_once(click_info.click_btn, None, signals)?;
         }
     // Autoclick to emulate a humanlike clicks
     } else if app_mode == AppMode::Humanlike {
@@ -351,24 +365,26 @@ pub fn autoclick(
                 app_mode,
                 click_info.click_coord,
                 mouse_coord,
-                &mut rng_thread,
-            );
+                rng_thread,
+                signals,
+            )?;
         }
 
         // perform clicks
         for n in 1..=run_amount {
             // Sleep between clicks
             if n % 2 == 0 {
-                thread::sleep(Duration::from_millis(
+                signals.sleep(Duration::from_millis(
                     rng_thread.random_range(DURATION_DOUBLE_CLICK_MIN..DURATION_DOUBLE_CLICK_MAX),
-                ));
+                ))?;
             }
 
             // Press, hold for a randomized human-like duration, then release
-            let hold = click_hold(interval, run_amount, &mut rng_thread);
-            click_once(click_info.click_btn, Some(hold));
+            let hold = click_hold(interval, run_amount, rng_thread);
+            click_once(click_info.click_btn, Some(hold), signals)?;
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -516,26 +532,5 @@ mod tests {
         assert_eq!(move_event((640.0, 500.0), (0, -1080)), to(640.0, 1580.0));
         // On a monitor to the left of the primary one
         assert_eq!(move_event((-1900.0, 20.0), (-1920, 0)), to(20.0, 20.0));
-    }
-
-    #[test]
-    fn first_click_is_due_at_once_even_with_the_longest_interval() {
-        let longest = interval_ms(99_999, 99_999, 99_999, 99_999);
-        assert!(click_due(None, Instant::now(), longest));
-    }
-
-    #[test]
-    fn later_clicks_are_due_after_the_interval() {
-        let last_click = Instant::now();
-        let after = |ms| last_click + Duration::from_millis(ms);
-        assert!(!click_due(Some(last_click), after(99), 100));
-        assert!(click_due(Some(last_click), after(100), 100));
-    }
-
-    #[test]
-    fn click_is_not_due_when_the_last_one_is_later_than_now() {
-        let now = Instant::now();
-        let last_click = now + Duration::from_millis(5);
-        assert!(!click_due(Some(last_click), now, 100));
     }
 }

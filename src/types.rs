@@ -16,8 +16,6 @@ pub enum AppMode {
 #[derive(PartialEq, Eq, Debug, Copy, Clone)]
 pub enum InteractionMode {
     Idle,
-    Autoclicking,
-    Holding,
     SettingCoord,
     SettingHotkey(Hotkey),
     SettingClickKey,

@@ -84,3 +84,11 @@ pub const MONITORS_REFRESH_MS: u64 = 1000; // how often the monitor layout is re
 pub const HOTKEY_AUTOCLICK: Keycode = Keycode::F6;
 pub const HOTKEY_HOLD: Keycode = Keycode::F7;
 pub const HOTKEY_SET_COORD: Keycode = Keycode::F8;
+
+// Reading the mouse and keyboard, and clicking, in the background
+pub const WATCH_MS: u64 = 10; // how often the mouse and keyboard are read
+pub const WAIT_SLICE_MS: u64 = 10; // how soon a wait notices that it was stopped
+pub const CLICK_INTERVAL_MIN_MS: u64 = 1; // what an interval of 0 comes to
+pub const INFO_REFRESH_MS: u64 = 50; // how often a moving mouse redraws the window
+pub const PROGRESS_REFRESH_MS: u64 = 100; // how often a run or hold redraws it
+pub const PRESSES_KEPT: usize = 16; // for a window that isn't drawn
