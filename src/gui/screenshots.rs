@@ -28,13 +28,12 @@ use rdev::Key;
 use crate::{
     RustyAutoClickerApp,
     app::Devices,
-    defines::{WINDOW_HEIGHT, WINDOW_WIDTH},
+    defines::{COORDS_BAR_SIZE, WINDOW_HEIGHT, WINDOW_WIDTH},
     types::{AppMode, ClickButton, ClickPosition, Hotkey, InteractionMode},
 };
 
 const WINDOW: (f32, f32) = (WINDOW_WIDTH, WINDOW_HEIGHT);
-/// The size that `enter_coordinate_setting` gives the window
-const COORDS_BAR: (f32, f32) = (400.0, 30.0);
+const COORDS_BAR: (f32, f32) = COORDS_BAR_SIZE;
 /// Pixels per point, as on a high-resolution display
 const SCALE: f32 = 2.0;
 /// Passes to draw, so that windows have settled and faded in
@@ -85,6 +84,7 @@ const SCREENS: [Screen; 18] = [
         app.confirming_reset = true;
     }),
     ("setting-coords", COORDS_BAR, |app| {
+        app.set_click_coord((-1280, 1040));
         app.mode = InteractionMode::SettingCoord;
     }),
     ("running", WINDOW, |app| {

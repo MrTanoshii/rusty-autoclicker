@@ -57,6 +57,7 @@ Features that currently are or will be implemented.
 - [x] Left/Middle/Right mouse clicks
 - [x] Single/Double mouse clicks
 - [x] User customizable hotkeys
+- [x] Save the mouse position as the coordinates to click with a hotkey
 - [x] Options
   - [x] Keep the window always on top
   - [x] Remember values and hotkeys between runs

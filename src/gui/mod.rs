@@ -247,20 +247,29 @@ impl RustyAutoClickerApp {
         }
     }
 
-    /// Track the cursor while setting coordinates, exiting on a left-click or the
-    /// configured confirm key.
+    /// Save where the mouse is as the point to click, from whatever window the hotkey is pressed in.
+    fn handle_set_coord(&mut self, pressed: Option<Keycode>, mouse: &MouseState) {
+        if pressed == Some(self.key_set_coord) && self.is_idle() && !self.is_window_open() {
+            self.set_click_coord(mouse.coords);
+        }
+    }
+
+    /// Track the cursor while setting coordinates. A left click or the hotkey confirms, Escape
+    /// cancels.
     fn update_coordinate_setting(
         &mut self,
         ctx: &egui::Context,
         mouse: &MouseState,
-        keys: &[Keycode],
+        pressed: Option<Keycode>,
     ) {
+        if pressed == Some(Keycode::Escape) {
+            self.exit_coordinate_setting(ctx, false);
+            return;
+        }
         self.click_x_str = mouse.coords.0.to_string();
         self.click_y_str = mouse.coords.1.to_string();
-
-        // Stop if mouse left click
-        if mouse.button_pressed[1] || keys.contains(&self.key_set_coord) {
-            self.exit_coordinate_setting(ctx);
+        if mouse.button_pressed[1] || pressed == Some(self.key_set_coord) {
+            self.exit_coordinate_setting(ctx, true);
         }
     }
 }
@@ -316,6 +325,7 @@ impl eframe::App for RustyAutoClickerApp {
         let update_now = Instant::now();
         self.handle_autoclick_toggle(&keys);
         self.handle_hold_toggle(&keys);
+        self.handle_set_coord(pressed, &mouse);
         self.stop_in_corner(mouse.coords, click_coord);
         self.check_mouse_left(ctx);
 
@@ -328,7 +338,7 @@ impl eframe::App for RustyAutoClickerApp {
             mouse.coords,
         ) {
             if matches!(self.mode, InteractionMode::SettingCoord) {
-                self.update_coordinate_setting(ctx, &mouse, &keys);
+                self.update_coordinate_setting(ctx, &mouse, pressed);
             } else {
                 self.capture_key(pressed);
             }
@@ -363,32 +373,7 @@ impl eframe::App for RustyAutoClickerApp {
         }
 
         if matches!(self.mode, InteractionMode::SettingCoord) {
-            egui::Panel::top("top_panel").show(ui, |ui| {
-                egui::MenuBar::new().ui(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                            self.disable_if_busy(ui);
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.click_y_str)
-                                    .desired_width(50.0f32)
-                                    .hint_text("0"),
-                            );
-                            ui.label("Y");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.click_x_str)
-                                    .desired_width(50.0f32)
-                                    .hint_text("0"),
-                            );
-                            ui.label("X");
-                            ui.separator();
-                            ui.label(format!(
-                                " Set with \"{:}\" / \"L Click\"",
-                                self.key_set_coord
-                            ));
-                        });
-                    });
-                })
-            });
+            self.show_coords_bar(ui);
             Self::follow_cursor(self, &ctx);
         } else {
             // GUI
@@ -475,6 +460,50 @@ mod tests {
         assert_eq!(app.click_btn, ClickButton::Mouse(rdev::Button::Left));
         app.capture_key(Some(Keycode::Q));
         assert_eq!(app.click_btn, ClickButton::Key(Key::KeyQ));
+    }
+
+    #[test]
+    fn the_hotkey_saves_the_mouse_position_only_while_idle() {
+        let mut app = app();
+        let mouse = MouseState {
+            coords: (-40, 300),
+            button_pressed: vec![false; 5],
+        };
+        app.mode = InteractionMode::Autoclicking;
+        app.handle_set_coord(Some(Keycode::F8), &mouse);
+        assert_eq!(app.click_position, ClickPosition::Mouse);
+
+        app.mode = InteractionMode::Idle;
+        app.handle_set_coord(Some(Keycode::F8), &mouse);
+        assert_eq!(app.click_position, ClickPosition::Coord);
+        assert_eq!(app.parsed_click_coord(), (-40.0, 300.0));
+    }
+
+    #[test]
+    fn cancelling_the_bar_brings_the_old_point_back() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        let mouse = MouseState {
+            coords: (640, 400),
+            button_pressed: vec![false; 5],
+        };
+        app.enter_coordinate_setting(&ctx);
+        app.update_coordinate_setting(&ctx, &mouse, None);
+        assert_eq!(app.parsed_click_coord(), (640.0, 400.0));
+        app.update_coordinate_setting(&ctx, &mouse, Some(Keycode::Escape));
+        assert_eq!(app.parsed_click_coord(), (0.0, 0.0));
+        assert_eq!(
+            (app.mode, app.click_position),
+            (InteractionMode::Idle, ClickPosition::Mouse)
+        );
+
+        app.enter_coordinate_setting(&ctx);
+        app.update_coordinate_setting(&ctx, &mouse, Some(Keycode::F8));
+        assert_eq!(app.parsed_click_coord(), (640.0, 400.0));
+        assert_eq!(
+            (app.mode, app.click_position),
+            (InteractionMode::Idle, ClickPosition::Coord)
+        );
     }
 
     #[test]

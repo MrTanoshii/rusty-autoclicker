@@ -83,7 +83,10 @@ pub struct RustyAutoClickerApp {
     pub options_window_open: bool,
     /// Whether the "Options" window is asking to confirm the reset
     pub confirming_reset: bool,
-    pub window_position: egui::Pos2,
+    /// Where the window was before "Set" moved it. Unknown on Wayland
+    pub window_position: Option<egui::Pos2>,
+    /// The X and Y fields before "Set", for when it is cancelled
+    pub coords_before: (String, String),
 
     // Key states
     pub key_pressed_autoclick: bool,
@@ -153,7 +156,8 @@ impl RustyAutoClickerApp {
             hotkey_window_open: false,
             options_window_open: false,
             confirming_reset: false,
-            window_position: egui::Pos2 { x: 0f32, y: 0f32 },
+            window_position: None,
+            coords_before: Default::default(),
 
             // Key states
             key_pressed_autoclick: false,
@@ -400,9 +404,9 @@ impl RustyAutoClickerApp {
     /// * `ctx` - The ctx to manipulate
     pub fn enter_coordinate_setting(&mut self, ctx: &egui::Context) {
         self.mode = InteractionMode::SettingCoord;
-        self.window_position =
-            ctx.input(|input_state| input_state.viewport().outer_rect.unwrap().min);
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(400f32, 30f32)));
+        self.coords_before = (self.click_x_str.clone(), self.click_y_str.clone());
+        self.window_position = ctx.input(|input| input.viewport().outer_rect.map(|r| r.min));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(COORDS_BAR_SIZE.into()));
         ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
         // Whatever the option says: the bar follows the mouse over other windows
         ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
@@ -428,16 +432,30 @@ impl RustyAutoClickerApp {
     /// # Arguments
     ///
     /// * `ctx` - The ctx to manipulate
-    pub fn exit_coordinate_setting(&mut self, ctx: &egui::Context) {
+    /// * `confirmed` - Whether to keep the new coordinates, rather than the old ones
+    pub fn exit_coordinate_setting(&mut self, ctx: &egui::Context, confirmed: bool) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
             WINDOW_WIDTH,
             WINDOW_HEIGHT,
         )));
-        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(self.window_position));
+        if let Some(position) = self.window_position {
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
+        }
         self.apply_window_level(ctx);
 
         self.mode = InteractionMode::Idle;
+        if confirmed {
+            self.click_position = ClickPosition::Coord;
+        } else {
+            (self.click_x_str, self.click_y_str) = std::mem::take(&mut self.coords_before);
+        }
+    }
+
+    /// Click at this point from now on.
+    pub fn set_click_coord(&mut self, (x, y): (i32, i32)) {
+        self.click_x_str = x.to_string();
+        self.click_y_str = y.to_string();
         self.click_position = ClickPosition::Coord;
     }
 

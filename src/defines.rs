@@ -27,6 +27,8 @@ pub const ICON_FONTS: [(&str, &[u8], f32); 2] = [
 pub const WINDOW_WIDTH: f32 = 440.0;
 pub const WINDOW_HEIGHT: f32 = 258.0;
 
+pub const COORDS_BAR_SIZE: (f32, f32) = (400.0, 30.0); // what "Set" shrinks the window to
+
 // pause between the two clicks of a double click
 pub const DURATION_DOUBLE_CLICK_MIN: u64 = 30;
 pub const DURATION_DOUBLE_CLICK_MAX: u64 = 60;

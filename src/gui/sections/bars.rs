@@ -45,6 +45,20 @@ impl RustyAutoClickerApp {
         });
     }
 
+    /// All there is of the window while it follows the mouse to set the coordinates.
+    pub fn show_coords_bar(&self, ui: &mut Ui) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.strong(format!("{}, {}", self.click_x_str, self.click_y_str));
+                ui.separator();
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let help = format!("Click or {} sets, Escape cancels", self.key_set_coord);
+                    ui.add(egui::Label::new(help).truncate());
+                });
+            });
+        });
+    }
+
     /// Where the mouse is, and the mouse buttons and keys that are pressed.
     fn device_info(&self) -> String {
         let (x, y) = self.mouse.coords;

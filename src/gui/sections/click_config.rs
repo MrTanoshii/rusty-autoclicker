@@ -49,7 +49,11 @@ impl RustyAutoClickerApp {
             }
             if ui
                 .button("Set")
-                .on_hover_text("Pick the point on the screen")
+                .on_hover_text(format!(
+                    "Pick the point on the screen.\n\
+                     {} saves where the mouse is, from any window",
+                    self.key_set_coord
+                ))
                 .clicked()
             {
                 self.enter_coordinate_setting(ctx);
